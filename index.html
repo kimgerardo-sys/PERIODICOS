@@ -1,0 +1,1256 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Control de Periódicos</title>
+    <meta
+      name="description"
+      content="Control de inventario de periódicos en 5 pallets (Oficina y Bodega) con firma táctil guardada directamente en Google Sheets, sin Google Drive."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['"Bricolage Grotesque"', 'system-ui', 'sans-serif'],
+              sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      html {
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        background-color: #f6f7f8;
+        color: #0f172a;
+      }
+      h1, h2, h3 {
+        font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+        text-wrap: balance;
+      }
+      .tabular-nums {
+        font-variant-numeric: tabular-nums;
+      }
+      .sig-canvas {
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+        outline: 2px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body class="bg-[#F6F7F8] text-[#0F172A] antialiased pb-20 md:pb-12">
+    <header class="bg-white border-b border-slate-200 md:sticky md:top-0 z-30">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <span class="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+          Control de Periódicos
+        </span>
+
+        <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <button type="button" data-tab-nav="conteo" class="tab-nav-link hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+            Conteo Inicial
+          </button>
+          <button type="button" data-tab-nav="registrar" class="tab-nav-link hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+            Registrar Entrega
+          </button>
+          <button type="button" data-tab-nav="entregas" class="tab-nav-link hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+            Quiénes han recibido
+          </button>
+        </nav>
+
+        <div class="flex items-center shrink-0">
+          <button
+            id="btn-open-config"
+            type="button"
+            class="min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors whitespace-nowrap shrink-0"
+          >
+            Conectar Sheets
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <!-- 1. TABLERO ARRIBA -->
+      <section class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+          <div>
+            <p class="text-xs font-medium text-slate-500">1 producto (Periódico) · 5 pallets (1 en Oficina · 4 en Bodega)</p>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1">
+              Tablero de Control
+            </h1>
+          </div>
+          <div class="flex items-center gap-3 text-xs text-slate-600">
+            <span id="sync-status-text">Guardado local · Sin Google Drive</span>
+            <button
+              id="btn-sync-now"
+              type="button"
+              class="hidden min-h-[36px] px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              Actualizar Sheets
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-slate-900 text-white rounded-xl p-5 sm:p-6 flex flex-col justify-between">
+            <p class="text-xs font-medium text-slate-300">Total disponible (Oficina + Bodega)</p>
+            <div class="mt-3">
+              <p id="kpi-total-piezas" class="font-mono text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight">0</p>
+              <p class="text-xs text-slate-300 mt-1">periódicos disponibles</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-700/80 text-xs text-slate-300 flex items-center justify-between gap-2 font-mono tabular-nums">
+              <span id="kpi-total-fajos">0 fajos · 0 sueltas</span>
+              <span id="kpi-entregas-count">0 entregas</span>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span class="font-semibold text-slate-700">Oficina</span>
+              <span>Pallet 1</span>
+            </div>
+            <div class="mt-3">
+              <p id="kpi-oficina-piezas" class="font-mono text-3xl sm:text-4xl font-semibold tabular-nums text-slate-900 tracking-tight">0</p>
+              <p class="text-xs text-slate-500 mt-1">periódicos en Oficina</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600 font-mono tabular-nums">
+              <span id="kpi-oficina-fajos">0 fajos · 0 sueltas</span>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span class="font-semibold text-slate-700">Bodega (Enlace)</span>
+              <span>Pallets 2 a 5</span>
+            </div>
+            <div class="mt-3">
+              <p id="kpi-bodega-piezas" class="font-mono text-3xl sm:text-4xl font-semibold tabular-nums text-slate-900 tracking-tight">0</p>
+              <p class="text-xs text-slate-500 mt-1">periódicos en Bodega</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600 font-mono tabular-nums">
+              <span id="kpi-bodega-fajos">0 fajos · 0 sueltas</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SELECTOR DE PESTAÑAS -->
+      <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/80 rounded-xl" role="tablist">
+        <button type="button" role="tab" data-tab="conteo" class="main-tab-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap truncate">
+          Conteo Inicial
+        </button>
+        <button type="button" role="tab" data-tab="registrar" class="main-tab-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap truncate">
+          Registrar Entrega
+        </button>
+        <button type="button" role="tab" data-tab="entregas" class="main-tab-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap truncate">
+          Quiénes han recibido
+        </button>
+      </div>
+
+      <!-- PESTAÑA 1: CONTEO INICIAL -->
+      <section id="panel-conteo" class="space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Conteo Inicial de los 5 Pallets</h2>
+          <p class="text-sm text-slate-600 mt-0.5">
+            Captura fajos, piezas por fajo y sueltas de Oficina (Pallet 1) y Bodega (Pallets 2 a 5), y firma en pantalla.
+          </p>
+        </div>
+
+        <div id="pallets-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+        <form id="conteo-form" class="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Validación del Conteo Inicial</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  La firma se guarda en blanco y negro ligero dentro de la columna J de <code>Conteo_Inicial</code>.
+                </p>
+              </div>
+
+              <div>
+                <label for="conteo-responsable" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Nombre del responsable / enlace *
+                </label>
+                <input
+                  id="conteo-responsable"
+                  type="text"
+                  required
+                  placeholder="Ej. Carlos Mendoza · Enlace Bodega"
+                  class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900"
+                />
+              </div>
+
+              <div class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-600">Total del conteo inicial</span>
+                <span id="conteo-grand-total" class="font-mono text-lg font-semibold tabular-nums text-slate-900">0 pzs</span>
+              </div>
+
+              <div id="conteo-saved-sig-box" class="hidden p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
+                <p id="conteo-saved-sig-meta" class="text-[11px] text-slate-600"></p>
+                <img id="conteo-saved-sig-img" alt="Última firma del conteo inicial" class="h-14 w-auto bg-white border border-slate-200 rounded p-1" />
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-semibold text-slate-700">
+                  Firma táctil del responsable / enlace *
+                </label>
+                <button
+                  id="btn-clear-conteo-sig"
+                  type="button"
+                  class="min-h-[36px] px-3 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+                >
+                  Borrar firma
+                </button>
+              </div>
+              <div class="bg-white border-2 border-dashed border-slate-300 rounded-xl p-2">
+                <canvas id="canvas-conteo" width="260" height="100" class="sig-canvas w-full h-36 sm:h-40 bg-white rounded-lg cursor-crosshair block"></canvas>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>Firma con el dedo en el celular o con el mouse</span>
+                <span id="conteo-sig-bytes" class="font-mono tabular-nums">Sin trazo</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 flex justify-end">
+            <button
+              id="btn-save-conteo"
+              type="submit"
+              class="min-h-[48px] px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap"
+            >
+              Guardar Conteo Inicial
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- PESTAÑA 2: REGISTRAR ENTREGA / MOVIMIENTO -->
+      <section id="panel-registrar" class="hidden space-y-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Registrar Entrega / Movimiento</h2>
+          <p class="text-sm text-slate-600 mt-0.5">
+            Registra la salida o traspaso con firma táctil ligera (PNG 260×100 B&amp;N) directo en Google Sheets.
+          </p>
+        </div>
+
+        <form id="movement-form" class="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-6">
+          <div class="space-y-2">
+            <label class="block text-sm font-semibold text-slate-800">Tipo de movimiento</label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg" role="radiogroup">
+              <button type="button" data-mov-type="Entrega a persona" class="mov-type-btn min-h-[44px] px-3 py-2 text-sm font-semibold rounded-md bg-white text-slate-900 shadow-sm">
+                Entrega a persona
+              </button>
+              <button type="button" data-mov-type="Traspaso de Bodega a Oficina" class="mov-type-btn min-h-[44px] px-3 py-2 text-sm font-medium rounded-md text-slate-600 hover:text-slate-900">
+                Traspaso Bodega a Oficina
+              </button>
+              <button type="button" data-mov-type="Recepción" class="mov-type-btn min-h-[44px] px-3 py-2 text-sm font-medium rounded-md text-slate-600 hover:text-slate-900">
+                Recepción
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-6 space-y-4">
+              <div>
+                <label for="mov-origen" id="mov-origen-label" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Origen
+                </label>
+                <select id="mov-origen" class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900">
+                  <option value="Oficina">Oficina (Pallet 1)</option>
+                  <option value="Bodega">Bodega (Pallets 2 a 5)</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="mov-persona" id="mov-persona-label" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Persona que recibe *
+                  </label>
+                  <input
+                    id="mov-persona"
+                    type="text"
+                    required
+                    placeholder="Nombre completo"
+                    class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label for="mov-telefono" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Teléfono o área
+                  </label>
+                  <input
+                    id="mov-telefono"
+                    type="text"
+                    placeholder="Ej. 55 1234 5678 · Ruta Sur"
+                    class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <label for="mov-fajos" class="block text-xs font-semibold text-slate-700 mb-1.5">Fajos</label>
+                  <input id="mov-fajos" type="number" min="0" inputmode="numeric" value="0"
+                    class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                </div>
+                <div>
+                  <label for="mov-pzfajo" class="block text-xs font-semibold text-slate-700 mb-1.5">Pzs / fajo</label>
+                  <input id="mov-pzfajo" type="number" min="1" inputmode="numeric" value="50"
+                    class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                </div>
+                <div>
+                  <label for="mov-sueltas" class="block text-xs font-semibold text-slate-700 mb-1.5">Sueltas</label>
+                  <input id="mov-sueltas" type="number" min="0" inputmode="numeric" value="0"
+                    class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg">
+                <span class="text-xs font-semibold text-slate-700">Total automático de periódicos</span>
+                <span id="mov-total-preview" class="font-mono text-xl font-semibold tabular-nums text-slate-900">0 pzs</span>
+              </div>
+
+              <div>
+                <label for="mov-notas" class="block text-xs font-semibold text-slate-700 mb-1.5">Notas (opcional)</label>
+                <input id="mov-notas" type="text" placeholder="Observaciones breves"
+                  class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900" />
+              </div>
+            </div>
+
+            <div class="lg:col-span-6 flex flex-col justify-between bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p id="mov-sig-title" class="text-sm font-bold text-slate-900">Firma táctil de recibido *</p>
+                  <p class="text-xs text-slate-600 mt-0.5">
+                    PNG ligero 260×100 B&amp;N (&lt; 5,000 caracteres) directo en la celda de Google Sheets.
+                  </p>
+                </div>
+                <button
+                  id="btn-clear-mov-sig"
+                  type="button"
+                  class="min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg shrink-0"
+                >
+                  Borrar firma
+                </button>
+              </div>
+
+              <div class="bg-white border-2 border-dashed border-slate-300 rounded-xl p-2">
+                <canvas id="canvas-mov" width="260" height="100" class="sig-canvas w-full h-44 sm:h-48 bg-white rounded-lg cursor-crosshair block"></canvas>
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>La pantalla no se moverá al firmar con el dedo</span>
+                <span id="mov-sig-bytes" class="font-mono tabular-nums">Sin trazo</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p id="mov-stock-hint" class="text-xs text-slate-500"></p>
+            <button
+              id="btn-submit-mov"
+              type="submit"
+              class="min-h-[48px] px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              Guardar movimiento
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- PESTAÑA 3: QUIÉNES HAN RECIBIDO -->
+      <section id="panel-entregas" class="hidden space-y-4">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Quiénes han recibido</h2>
+            <p class="text-sm text-slate-600 mt-0.5">
+              Historial de entregas con vista previa de la firma recuperada desde Google Sheets.
+            </p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input
+              id="search-entregas"
+              type="search"
+              placeholder="Buscar persona, área o ID firma..."
+              class="min-h-[40px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 sm:w-60"
+            />
+            <div class="flex items-center gap-1 p-1 bg-slate-200/75 rounded-lg overflow-x-auto">
+              <button type="button" data-filter="Entrega a persona" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm whitespace-nowrap">
+                Entregas
+              </button>
+              <button type="button" data-filter="Todos" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap">
+                Todos
+              </button>
+              <button type="button" data-filter="Traspaso de Bodega a Oficina" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap">
+                Traspasos
+              </button>
+              <button type="button" data-filter="Recepción" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap">
+                Recepciones
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="entregas-container" class="bg-white border border-slate-200 rounded-xl overflow-hidden"></div>
+      </section>
+    </main>
+
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 h-14 grid grid-cols-3 items-center text-xs font-medium text-slate-600">
+      <button type="button" data-tab-mobile="conteo" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Conteo</button>
+      <button type="button" data-tab-mobile="registrar" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Registrar</button>
+      <button type="button" data-tab-mobile="entregas" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Recibidos</button>
+    </nav>
+
+    <!-- Modal Configurar URL Apps Script -->
+    <div id="config-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-5 sm:p-6 space-y-5">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Conectar Google Sheets</h3>
+            <p class="text-xs text-slate-600 mt-0.5">
+              Pega la URL de implementación (/exec) de Google Apps Script. Se guarda en este dispositivo.
+            </p>
+          </div>
+          <button id="btn-close-config" type="button" class="min-h-[40px] px-2 text-xs font-semibold text-slate-500 hover:text-slate-900">
+            Cerrar
+          </button>
+        </div>
+
+        <form id="config-form" class="space-y-4">
+          <div>
+            <label for="cfg-script-url" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              URL de Google Apps Script (Aplicación web)
+            </label>
+            <input
+              id="cfg-script-url"
+              type="url"
+              placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+              class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label for="cfg-pzfajo" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Piezas por fajo (predeterminado)
+            </label>
+            <input
+              id="cfg-pzfajo"
+              type="number"
+              min="1"
+              value="50"
+              class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900"
+            />
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
+            <button type="submit" class="min-h-[44px] px-5 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold rounded-lg">
+              Guardar y sincronizar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Ampliar Firma -->
+    <div id="sig-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl max-w-md w-full overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+          <div class="min-w-0">
+            <p id="sig-modal-title" class="text-sm font-bold text-slate-900 truncate"></p>
+            <p id="sig-modal-sub" class="text-xs text-slate-500 truncate"></p>
+          </div>
+          <button id="btn-close-sig-modal" type="button" class="min-h-[40px] px-2 text-xs font-semibold text-slate-600 hover:text-slate-900">
+            Cerrar
+          </button>
+        </div>
+        <div class="p-6 bg-slate-50 flex items-center justify-center">
+          <img id="sig-modal-img" alt="Firma de recibido" class="w-full max-w-[320px] bg-white border border-slate-200 rounded-lg p-3" />
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden fixed top-4 right-4 z-50 max-w-sm px-4 py-3 rounded-lg text-sm font-medium shadow-lg"></div>
+
+    <script>
+      (function () {
+        const STORAGE_PALLETS = 'cp_sig_pallets_v2';
+        const STORAGE_MOVS = 'cp_sig_movs_v2';
+        const STORAGE_CONFIG = 'cp_sig_config_v2';
+
+        const INITIAL_PALLETS = [
+          { id: 'P1', nombre: 'Pallet 1', ubicacion: 'Oficina', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
+          { id: 'P2', nombre: 'Pallet 2', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
+          { id: 'P3', nombre: 'Pallet 3', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
+          { id: 'P4', nombre: 'Pallet 4', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
+          { id: 'P5', nombre: 'Pallet 5', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
+        ];
+
+        let state = {
+          activeTab: 'registrar',
+          pallets: loadJson(STORAGE_PALLETS, INITIAL_PALLETS),
+          movements: loadJson(STORAGE_MOVS, []),
+          remoteTablero: null,
+          config: loadJson(STORAGE_CONFIG, { scriptUrl: '', piezasPorFajoDefault: 50 }),
+          movType: 'Entrega a persona',
+          filterType: 'Entrega a persona',
+          searchQuery: '',
+        };
+
+        function loadJson(key, fallback) {
+          try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : structuredClone(fallback);
+          } catch (_) {
+            return structuredClone(fallback);
+          }
+        }
+
+        function persistLocal() {
+          try {
+            localStorage.setItem(STORAGE_PALLETS, JSON.stringify(state.pallets));
+            localStorage.setItem(STORAGE_MOVS, JSON.stringify(state.movements));
+            localStorage.setItem(STORAGE_CONFIG, JSON.stringify(state.config));
+          } catch (_) {}
+        }
+
+        function esc(str) {
+          return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function isValidSig(val) {
+          return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(String(val || '').trim());
+        }
+
+        function formatNum(n) {
+          return new Intl.NumberFormat('es-MX').format(Math.max(0, Math.round(Number(n) || 0)));
+        }
+
+        function formatDate(iso) {
+          if (!iso) return 'Sin registro';
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return iso;
+          return new Intl.DateTimeFormat('es-MX', {
+            day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+          }).format(d);
+        }
+
+        function shortSigId(prefix) {
+          return prefix + '-' + Date.now().toString(36).slice(-3).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
+        }
+
+        let toastTimer = null;
+        function showToast(text, type) {
+          const el = document.getElementById('toast');
+          el.textContent = text;
+          el.className = 'fixed top-4 right-4 z-50 max-w-sm px-4 py-3 rounded-lg text-sm font-medium shadow-lg ' +
+            (type === 'error' ? 'bg-red-700 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-700 text-white');
+          el.classList.remove('hidden');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => el.classList.add('hidden'), 4000);
+        }
+
+        function createSignaturePad(canvasId, bytesLabelId) {
+          const canvas = document.getElementById(canvasId);
+          const ctx = canvas.getContext('2d');
+          const label = document.getElementById(bytesLabelId);
+          let drawing = false;
+          let hasInk = false;
+
+          function resetCanvas() {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            hasInk = false;
+            if (label) label.textContent = 'Sin trazo';
+          }
+
+          function getCoords(evt) {
+            const rect = canvas.getBoundingClientRect();
+            const touch = evt.touches && evt.touches[0] ? evt.touches[0] : (evt.changedTouches && evt.changedTouches[0] ? evt.changedTouches[0] : evt);
+            const scaleX = canvas.width / (rect.width || canvas.width);
+            const scaleY = canvas.height / (rect.height || canvas.height);
+            return {
+              x: (touch.clientX - rect.left) * scaleX,
+              y: (touch.clientY - rect.top) * scaleY,
+            };
+          }
+
+          function start(evt) {
+            if (evt.cancelable) evt.preventDefault();
+            drawing = true;
+            hasInk = true;
+            const pt = getCoords(evt);
+            ctx.beginPath();
+            ctx.moveTo(pt.x, pt.y);
+            ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
+            ctx.stroke();
+          }
+
+          function move(evt) {
+            if (!drawing) return;
+            if (evt.cancelable) evt.preventDefault();
+            const pt = getCoords(evt);
+            ctx.lineTo(pt.x, pt.y);
+            ctx.stroke();
+          }
+
+          function end(evt) {
+            if (!drawing) return;
+            if (evt.cancelable) evt.preventDefault();
+            drawing = false;
+            ctx.closePath();
+            if (label && hasInk) {
+              const exported = exportCompact();
+              label.textContent = exported.length + ' caracteres';
+            }
+          }
+
+          canvas.addEventListener('touchstart', start, { passive: false });
+          canvas.addEventListener('touchmove', move, { passive: false });
+          canvas.addEventListener('touchend', end, { passive: false });
+          canvas.addEventListener('mousedown', start);
+          window.addEventListener('mousemove', move);
+          window.addEventListener('mouseup', end);
+
+          function exportCompact() {
+            if (!hasInk) return '';
+            const out = document.createElement('canvas');
+            out.width = 260;
+            out.height = 100;
+            const oCtx = out.getContext('2d');
+            oCtx.fillStyle = '#FFFFFF';
+            oCtx.fillRect(0, 0, 260, 100);
+            oCtx.drawImage(canvas, 0, 0, 260, 100);
+
+            const imgData = oCtx.getImageData(0, 0, 260, 100);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              const v = lum < 215 ? 0 : 255;
+              d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+            }
+            oCtx.putImageData(imgData, 0, 0);
+            let dataUrl = out.toDataURL('image/png');
+            if (dataUrl.length > 5000) {
+              const small = document.createElement('canvas');
+              small.width = 200; small.height = 76;
+              const sCtx = small.getContext('2d');
+              sCtx.fillStyle = '#FFFFFF';
+              sCtx.fillRect(0, 0, 200, 76);
+              sCtx.drawImage(out, 0, 0, 200, 76);
+              dataUrl = small.toDataURL('image/png');
+            }
+            return dataUrl;
+          }
+
+          resetCanvas();
+          return {
+            clear: resetCanvas,
+            isEmpty: () => !hasInk,
+            exportPng: exportCompact,
+          };
+        }
+
+        const conteoPad = createSignaturePad('canvas-conteo', 'conteo-sig-bytes');
+        const movPad = createSignaturePad('canvas-mov', 'mov-sig-bytes');
+
+        function computeTablero() {
+          if (state.remoteTablero) return state.remoteTablero;
+          const ofIni = state.pallets.filter(p => p.ubicacion === 'Oficina').reduce((a, p) => a + (Number(p.total) || 0), 0);
+          const boIni = state.pallets.filter(p => p.ubicacion === 'Bodega').reduce((a, p) => a + (Number(p.total) || 0), 0);
+          let ofD = 0, boD = 0;
+          state.movements.forEach(m => {
+            const q = Number(m.total) || 0;
+            if (m.tipo === 'Entrega a persona') {
+              if (m.origen === 'Oficina') ofD -= q; else boD -= q;
+            } else if (m.tipo === 'Traspaso de Bodega a Oficina') {
+              boD -= q; ofD += q;
+            } else if (m.tipo === 'Recepción') {
+              if (m.origen === 'Oficina') ofD += q; else boD += q;
+            }
+          });
+          const pfOf = Math.max(1, (state.pallets.find(p => p.ubicacion === 'Oficina') || {}).piezasPorFajo || state.config.piezasPorFajoDefault || 50);
+          const pfBo = Math.max(1, (state.pallets.find(p => p.ubicacion === 'Bodega') || {}).piezasPorFajo || state.config.piezasPorFajoDefault || 50);
+          const ofP = Math.max(0, ofIni + ofD);
+          const boP = Math.max(0, boIni + boD);
+          return {
+            oficina: { piezas: ofP, fajos: Math.floor(ofP / pfOf), sueltas: ofP % pfOf },
+            bodega: { piezas: boP, fajos: Math.floor(boP / pfBo), sueltas: boP % pfBo },
+            total: { piezas: ofP + boP, fajos: Math.floor(ofP / pfOf) + Math.floor(boP / pfBo), sueltas: (ofP % pfOf) + (boP % pfBo) },
+          };
+        }
+
+        async function postScript(payload) {
+          const res = await fetch(state.config.scriptUrl.trim(), {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) throw new Error('Error HTTP ' + res.status);
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Error en Google Apps Script');
+          return data;
+        }
+
+        async function syncFromSheets(silent) {
+          if (!state.config.scriptUrl) return;
+          const btn = document.getElementById('btn-sync-now');
+          btn.textContent = 'Sincronizando...';
+          btn.disabled = true;
+          try {
+            const sep = state.config.scriptUrl.includes('?') ? '&' : '?';
+            const res = await fetch(state.config.scriptUrl.trim() + sep + 'action=getData&_t=' + Date.now(), { redirect: 'follow' });
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.error || 'No se pudo leer Google Sheets');
+            if (Array.isArray(data.conteoInicial) && data.conteoInicial.length) state.pallets = data.conteoInicial;
+            if (Array.isArray(data.movimientos)) state.movements = data.movimientos;
+            if (data.tablero) state.remoteTablero = data.tablero;
+            persistLocal();
+            renderAll();
+            if (!silent) showToast('Datos y firmas actualizados desde Google Sheets.', 'success');
+          } catch (err) {
+            if (!silent) showToast(err.message || 'No se pudo conectar con Google Sheets.', 'error');
+          } finally {
+            btn.textContent = 'Actualizar Sheets';
+            btn.disabled = false;
+          }
+        }
+
+        function setTab(tab) {
+          state.activeTab = tab;
+          ['conteo', 'registrar', 'entregas'].forEach(t => {
+            document.getElementById('panel-' + t).classList.toggle('hidden', t !== tab);
+          });
+          document.querySelectorAll('.main-tab-btn').forEach(b => {
+            const active = b.dataset.tab === tab;
+            b.className = 'main-tab-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap truncate ' +
+              (active ? 'bg-white text-slate-900 font-semibold shadow-sm' : 'text-slate-600 hover:text-slate-900 font-medium');
+          });
+          document.querySelectorAll('.tab-nav-link').forEach(b => {
+            const active = b.dataset.tabNav === tab;
+            b.className = 'tab-nav-link transition-colors whitespace-nowrap shrink-0 ' +
+              (active ? 'text-[#1D4ED8] font-semibold' : 'text-slate-600 hover:text-slate-900 font-medium');
+          });
+          document.querySelectorAll('.mobile-tab-btn').forEach(b => {
+            const active = b.dataset.tabMobile === tab;
+            b.className = 'mobile-tab-btn min-h-[44px] flex items-center justify-center ' +
+              (active ? 'text-[#1D4ED8] font-bold' : 'text-slate-600 font-medium');
+          });
+        }
+
+        function renderTablero() {
+          const t = computeTablero();
+          document.getElementById('kpi-total-piezas').textContent = formatNum(t.total.piezas);
+          document.getElementById('kpi-total-fajos').textContent = formatNum(t.total.fajos) + ' fajos · ' + formatNum(t.total.sueltas) + ' sueltas';
+          const nEntregas = state.movements.filter(m => m.tipo === 'Entrega a persona').length;
+          document.getElementById('kpi-entregas-count').textContent = nEntregas + (nEntregas === 1 ? ' entrega' : ' entregas');
+
+          document.getElementById('kpi-oficina-piezas').textContent = formatNum(t.oficina.piezas);
+          document.getElementById('kpi-oficina-fajos').textContent = formatNum(t.oficina.fajos) + ' fajos · ' + formatNum(t.oficina.sueltas) + ' sueltas';
+
+          document.getElementById('kpi-bodega-piezas').textContent = formatNum(t.bodega.piezas);
+          document.getElementById('kpi-bodega-fajos').textContent = formatNum(t.bodega.fajos) + ' fajos · ' + formatNum(t.bodega.sueltas) + ' sueltas';
+
+          const statusEl = document.getElementById('sync-status-text');
+          const syncBtn = document.getElementById('btn-sync-now');
+          if (state.config.scriptUrl) {
+            statusEl.textContent = 'Conectado a Google Sheets · Sin Google Drive';
+            syncBtn.classList.remove('hidden');
+          } else {
+            statusEl.textContent = 'Guardado local · Pega tu URL de Apps Script';
+            syncBtn.classList.add('hidden');
+          }
+        }
+
+        function renderPallets() {
+          const grid = document.getElementById('pallets-grid');
+          grid.innerHTML = state.pallets.map(p => {
+            const total = (Number(p.fajos) || 0) * (Number(p.piezasPorFajo) || 50) + (Number(p.sueltas) || 0);
+            return `
+              <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3" data-pallet-card="${esc(p.id)}">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-bold text-slate-900">${esc(p.nombre)}</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">${esc(p.ubicacion)} · ${esc(formatDate(p.ultimaActualizacion))}</p>
+                  </div>
+                  <div class="text-right">
+                    <p class="font-mono text-xl font-semibold tabular-nums text-slate-900" data-pallet-total="${esc(p.id)}">${formatNum(total)}</p>
+                    <p class="text-[11px] text-slate-500">periódicos</p>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fajos</label>
+                    <input type="number" min="0" inputmode="numeric" value="${Number(p.fajos) || 0}" data-field="fajos" data-id="${esc(p.id)}"
+                      class="pallet-input w-full min-h-[42px] px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pzs / fajo</label>
+                    <input type="number" min="1" inputmode="numeric" value="${Number(p.piezasPorFajo) || 50}" data-field="piezasPorFajo" data-id="${esc(p.id)}"
+                      class="pallet-input w-full min-h-[42px] px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sueltas</label>
+                    <input type="number" min="0" inputmode="numeric" value="${Number(p.sueltas) || 0}" data-field="sueltas" data-id="${esc(p.id)}"
+                      class="pallet-input w-full min-h-[42px] px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          const updateConteoTotals = () => {
+            let grand = 0;
+            grid.querySelectorAll('[data-pallet-card]').forEach(card => {
+              const id = card.dataset.palletCard;
+              const f = Math.max(0, Number(card.querySelector('[data-field="fajos"]').value) || 0);
+              const pf = Math.max(1, Number(card.querySelector('[data-field="piezasPorFajo"]').value) || 50);
+              const s = Math.max(0, Number(card.querySelector('[data-field="sueltas"]').value) || 0);
+              const tot = f * pf + s;
+              grand += tot;
+              card.querySelector('[data-pallet-total="' + id + '"]').textContent = formatNum(tot);
+            });
+            document.getElementById('conteo-grand-total').textContent = formatNum(grand) + ' pzs';
+          };
+
+          grid.querySelectorAll('.pallet-input').forEach(inp => inp.addEventListener('input', updateConteoTotals));
+          updateConteoTotals();
+
+          const lastWithSig = state.pallets.find(p => isValidSig(p.firmaBase64));
+          const savedBox = document.getElementById('conteo-saved-sig-box');
+          if (lastWithSig) {
+            savedBox.classList.remove('hidden');
+            document.getElementById('conteo-saved-sig-meta').textContent =
+              'Último conteo firmado por ' + (lastWithSig.responsable || 'Responsable') +
+              (lastWithSig.firmaId ? ' · ' + lastWithSig.firmaId : '') +
+              ' · ' + formatDate(lastWithSig.ultimaActualizacion);
+            document.getElementById('conteo-saved-sig-img').src = lastWithSig.firmaBase64;
+            if (!document.getElementById('conteo-responsable').value && lastWithSig.responsable) {
+              document.getElementById('conteo-responsable').value = lastWithSig.responsable;
+            }
+          } else {
+            savedBox.classList.add('hidden');
+          }
+        }
+
+        function refreshMovementUI() {
+          const origenSel = document.getElementById('mov-origen');
+          const origenLabel = document.getElementById('mov-origen-label');
+          const personaLabel = document.getElementById('mov-persona-label');
+          const personaInput = document.getElementById('mov-persona');
+          const sigTitle = document.getElementById('mov-sig-title');
+
+          if (state.movType === 'Traspaso de Bodega a Oficina') {
+            origenSel.value = 'Bodega';
+            origenSel.disabled = true;
+            origenLabel.textContent = 'Origen (fijo: Bodega → Oficina)';
+            personaLabel.textContent = 'Responsable del traspaso *';
+            personaInput.placeholder = 'Quién traslada a Oficina';
+            sigTitle.textContent = 'Firma táctil del responsable (opcional)';
+          } else if (state.movType === 'Recepción') {
+            origenSel.disabled = false;
+            origenLabel.textContent = 'Ubicación donde ingresa';
+            personaLabel.textContent = 'Proveedor o quién entrega *';
+            personaInput.placeholder = 'Imprenta / Repartidor';
+            sigTitle.textContent = 'Firma táctil de recepción (opcional)';
+          } else {
+            origenSel.disabled = false;
+            origenLabel.textContent = 'Origen';
+            personaLabel.textContent = 'Persona que recibe *';
+            personaInput.placeholder = 'Nombre completo';
+            sigTitle.textContent = 'Firma táctil de quien recibe *';
+          }
+
+          const t = computeTablero();
+          const avail = origenSel.value === 'Oficina' ? t.oficina.piezas : t.bodega.piezas;
+          document.getElementById('mov-stock-hint').textContent =
+            'Saldo actual en ' + origenSel.value + ': ' + formatNum(avail) + ' periódicos.';
+          updateMovTotal();
+        }
+
+        function updateMovTotal() {
+          const f = Math.max(0, Number(document.getElementById('mov-fajos').value) || 0);
+          const pf = Math.max(1, Number(document.getElementById('mov-pzfajo').value) || 50);
+          const s = Math.max(0, Number(document.getElementById('mov-sueltas').value) || 0);
+          document.getElementById('mov-total-preview').textContent = formatNum(f * pf + s) + ' pzs';
+        }
+
+        function renderEntregas() {
+          const container = document.getElementById('entregas-container');
+          const q = state.searchQuery.trim().toLowerCase();
+          const filtered = state.movements.filter(m => {
+            if (state.filterType !== 'Todos' && m.tipo !== state.filterType) return false;
+            if (!q) return true;
+            return (
+              String(m.persona || '').toLowerCase().includes(q) ||
+              String(m.telefonoArea || '').toLowerCase().includes(q) ||
+              String(m.origen || '').toLowerCase().includes(q) ||
+              String(m.firmaId || '').toLowerCase().includes(q) ||
+              String(m.notas || '').toLowerCase().includes(q)
+            );
+          });
+
+          if (!filtered.length) {
+            container.innerHTML = `
+              <div class="p-8 sm:p-10 text-center space-y-2">
+                <p class="text-sm font-semibold text-slate-900">Sin entregas en esta vista</p>
+                <p class="text-xs text-slate-500">Al guardar una entrega con firma táctil aparecerá aquí con su firma visible.</p>
+                <button type="button" id="btn-go-register" class="mt-2 min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] rounded-lg">
+                  Registrar entrega
+                </button>
+              </div>
+            `;
+            const goBtn = document.getElementById('btn-go-register');
+            if (goBtn) goBtn.onclick = () => setTab('registrar');
+            return;
+          }
+
+          const desktopRows = filtered.map(m => {
+            const hasSig = isValidSig(m.firmaBase64);
+            const origenText = m.tipo === 'Traspaso de Bodega a Oficina' ? 'Bodega → Oficina' : m.origen;
+            return `
+              <tr class="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70">
+                <td class="px-4 py-3 align-middle">
+                  <div class="text-sm font-semibold text-slate-900">${esc(m.persona || 'Sin nombre')}</div>
+                  ${m.telefonoArea ? `<div class="text-xs text-slate-500">${esc(m.telefonoArea)}</div>` : ''}
+                </td>
+                <td class="px-4 py-3 align-middle text-xs">
+                  <div class="font-semibold text-slate-800">${esc(m.tipo)}</div>
+                  <div class="text-slate-500">${esc(origenText)}</div>
+                </td>
+                <td class="px-4 py-3 align-middle text-right font-mono tabular-nums">
+                  <div class="text-sm font-semibold text-slate-900">${formatNum(m.total)}</div>
+                  <div class="text-[11px] text-slate-500">${formatNum(m.fajos)} f · ${formatNum(m.sueltas)} s</div>
+                </td>
+                <td class="px-4 py-3 align-middle text-xs font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                  ${esc(formatDate(m.fecha))}
+                </td>
+                <td class="px-4 py-3 align-middle text-right">
+                  ${hasSig ? `
+                    <button type="button" class="btn-zoom-sig inline-flex flex-col items-end gap-0.5 group" data-id="${esc(m.id)}">
+                      <img src="${m.firmaBase64}" alt="Firma de ${esc(m.persona)}" class="h-10 w-[104px] object-contain bg-white border border-slate-200 rounded p-0.5 group-hover:border-[#1D4ED8]" />
+                      ${m.firmaId ? `<span class="text-[10px] font-mono text-slate-500">${esc(m.firmaId)}</span>` : ''}
+                    </button>
+                  ` : '<span class="text-xs text-slate-400">Sin firma</span>'}
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+          const mobileCards = filtered.map(m => {
+            const hasSig = isValidSig(m.firmaBase64);
+            const origenText = m.tipo === 'Traspaso de Bodega a Oficina' ? 'Bodega → Oficina' : m.origen;
+            return `
+              <div class="p-4 border-b border-slate-100 last:border-b-0 space-y-2.5">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-sm font-semibold text-slate-900">${esc(m.persona || 'Sin nombre')}</p>
+                    <p class="text-xs text-slate-500">${esc(m.telefonoArea || m.tipo)}</p>
+                  </div>
+                  <div class="text-right font-mono tabular-nums">
+                    <p class="text-base font-semibold text-slate-900">${formatNum(m.total)} pzs</p>
+                    <p class="text-[11px] text-slate-500">${formatNum(m.fajos)} f · ${formatNum(m.sueltas)} s</p>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-3 pt-1">
+                  <div class="text-xs text-slate-500">
+                    <p>${esc(origenText)} · ${esc(formatDate(m.fecha))}</p>
+                    ${m.firmaId ? `<p class="font-mono text-[11px] text-slate-400">${esc(m.firmaId)}</p>` : ''}
+                  </div>
+                  ${hasSig ? `
+                    <button type="button" class="btn-zoom-sig shrink-0" data-id="${esc(m.id)}">
+                      <img src="${m.firmaBase64}" alt="Firma de ${esc(m.persona)}" class="h-12 w-[124px] object-contain bg-white border border-slate-200 rounded p-0.5" />
+                    </button>
+                  ` : '<span class="text-xs text-slate-400">Sin firma</span>'}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          container.innerHTML = `
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                    <th class="px-4 py-3">Quién recibió</th>
+                    <th class="px-4 py-3">Tipo y origen</th>
+                    <th class="px-4 py-3 text-right">Periódicos</th>
+                    <th class="px-4 py-3">Fecha</th>
+                    <th class="px-4 py-3 text-right">Firma</th>
+                  </tr>
+                </thead>
+                <tbody>${desktopRows}</tbody>
+              </table>
+            </div>
+            <div class="md:hidden">${mobileCards}</div>
+          `;
+
+          container.querySelectorAll('.btn-zoom-sig').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const m = state.movements.find(x => x.id === btn.dataset.id);
+              if (m && isValidSig(m.firmaBase64)) {
+                document.getElementById('sig-modal-title').textContent = m.persona + ' · ' + formatNum(m.total) + ' periódicos';
+                document.getElementById('sig-modal-sub').textContent =
+                  (m.firmaId ? m.firmaId + ' · ' : '') + m.origen + ' · ' + formatDate(m.fecha);
+                document.getElementById('sig-modal-img').src = m.firmaBase64;
+                document.getElementById('sig-modal').classList.remove('hidden');
+              }
+            });
+          });
+        }
+
+        function renderAll() {
+          renderTablero();
+          renderPallets();
+          refreshMovementUI();
+          renderEntregas();
+        }
+
+        document.querySelectorAll('.main-tab-btn').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+        document.querySelectorAll('.tab-nav-link').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tabNav)));
+        document.querySelectorAll('.mobile-tab-btn').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tabMobile)));
+
+        document.getElementById('btn-clear-conteo-sig').addEventListener('click', () => conteoPad.clear());
+        document.getElementById('btn-clear-mov-sig').addEventListener('click', () => movPad.clear());
+
+        document.getElementById('conteo-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const responsable = document.getElementById('conteo-responsable').value.trim();
+          if (!responsable) {
+            showToast('Escribe el nombre del responsable o enlace.', 'error');
+            return;
+          }
+          if (conteoPad.isEmpty()) {
+            showToast('Firma en el recuadro táctil para validar el Conteo Inicial.', 'error');
+            return;
+          }
+
+          const firmaBase64 = conteoPad.exportPng();
+          const firmaId = shortSigId('CNT');
+          const ahora = new Date().toISOString();
+
+          const updatedPallets = state.pallets.map(p => {
+            const card = document.querySelector('[data-pallet-card="' + p.id + '"]');
+            const fajos = Math.max(0, Number(card.querySelector('[data-field="fajos"]').value) || 0);
+            const pf = Math.max(1, Number(card.querySelector('[data-field="piezasPorFajo"]').value) || 50);
+            const sueltas = Math.max(0, Number(card.querySelector('[data-field="sueltas"]').value) || 0);
+            return {
+              ...p,
+              fajos,
+              piezasPorFajo: pf,
+              sueltas,
+              total: fajos * pf + sueltas,
+              responsable,
+              firmaId,
+              firmaBase64,
+              ultimaActualizacion: ahora,
+            };
+          });
+
+          const btn = document.getElementById('btn-save-conteo');
+          btn.disabled = true;
+          btn.textContent = 'Guardando...';
+          try {
+            if (state.config.scriptUrl) {
+              const resp = await postScript({
+                action: 'saveConteoInicial',
+                pallets: updatedPallets,
+                responsable,
+                firmaBase64,
+                firmaId,
+                fecha: ahora,
+              });
+              if (resp.tablero) state.remoteTablero = resp.tablero;
+              showToast('Conteo Inicial y firma guardados en Google Sheets (' + firmaId + ').', 'success');
+            } else {
+              state.remoteTablero = null;
+              showToast('Conteo Inicial guardado localmente (' + firmaId + ').', 'success');
+            }
+            state.pallets = updatedPallets;
+            persistLocal();
+            conteoPad.clear();
+            renderAll();
+          } catch (err) {
+            showToast('Error al guardar: ' + err.message, 'error');
+          } finally {
+            btn.disabled = false;
+            btn.textContent = 'Guardar Conteo Inicial';
+          }
+        });
+
+        document.querySelectorAll('.mov-type-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.movType = btn.dataset.movType;
+            document.querySelectorAll('.mov-type-btn').forEach(b => {
+              const active = b.dataset.movType === state.movType;
+              b.className = 'mov-type-btn min-h-[44px] px-3 py-2 text-sm rounded-md transition-colors ' +
+                (active ? 'font-semibold bg-white text-slate-900 shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900');
+            });
+            refreshMovementUI();
+          });
+        });
+
+        document.getElementById('mov-origen').addEventListener('change', refreshMovementUI);
+        ['mov-fajos', 'mov-pzfajo', 'mov-sueltas'].forEach(id => {
+          document.getElementById(id).addEventListener('input', updateMovTotal);
+        });
+
+        document.getElementById('movement-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const persona = document.getElementById('mov-persona').value.trim();
+          const telefonoArea = document.getElementById('mov-telefono').value.trim();
+          const origen = state.movType === 'Traspaso de Bodega a Oficina' ? 'Bodega' : document.getElementById('mov-origen').value;
+          const fajos = Math.max(0, Number(document.getElementById('mov-fajos').value) || 0);
+          const pf = Math.max(1, Number(document.getElementById('mov-pzfajo').value) || 50);
+          const sueltas = Math.max(0, Number(document.getElementById('mov-sueltas').value) || 0);
+          const total = fajos * pf + sueltas;
+          const notas = document.getElementById('mov-notas').value.trim();
+
+          if (!persona) {
+            showToast('Escribe el nombre de la persona o destino.', 'error');
+            return;
+          }
+          if (total <= 0) {
+            showToast('Ingresa al menos 1 periódico en fajos o sueltas.', 'error');
+            return;
+          }
+          if (state.movType === 'Entrega a persona' && movPad.isEmpty()) {
+            showToast('Pide la firma táctil con el dedo antes de guardar la entrega.', 'error');
+            return;
+          }
+
+          const firmaBase64 = movPad.exportPng();
+          const firmaId = firmaBase64 ? shortSigId('FRM') : '';
+          const newMov = {
+            id: 'MOV-' + Date.now(),
+            fecha: new Date().toISOString(),
+            tipo: state.movType,
+            origen,
+            persona,
+            telefonoArea,
+            fajos,
+            piezasPorFajo: pf,
+            sueltas,
+            total,
+            firmaBase64,
+            firmaId,
+            notas,
+            sincronizado: false,
+          };
+
+          const btn = document.getElementById('btn-submit-mov');
+          btn.disabled = true;
+          btn.textContent = 'Guardando...';
+          try {
+            if (state.config.scriptUrl) {
+              const resp = await postScript({ action: 'saveMovimiento', movimiento: newMov });
+              if (resp.tablero) state.remoteTablero = resp.tablero;
+              newMov.sincronizado = true;
+              showToast('Movimiento y firma guardados en Google Sheets' + (firmaId ? ' (' + firmaId + ')' : '') + '.', 'success');
+            } else {
+              state.remoteTablero = null;
+              showToast('Movimiento guardado localmente en este dispositivo.', 'success');
+            }
+            state.movements.unshift(newMov);
+            persistLocal();
+
+            document.getElementById('mov-persona').value = '';
+            document.getElementById('mov-telefono').value = '';
+            document.getElementById('mov-fajos').value = '0';
+            document.getElementById('mov-sueltas').value = '0';
+            document.getElementById('mov-notas').value = '';
+            movPad.clear();
+            renderAll();
+          } catch (err) {
+            showToast('Error al guardar: ' + err.message, 'error');
+          } finally {
+            btn.disabled = false;
+            btn.textContent = 'Guardar movimiento';
+          }
+        });
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.filterType = btn.dataset.filter;
+            document.querySelectorAll('.filter-btn').forEach(b => {
+              const active = b.dataset.filter === state.filterType;
+              b.className = 'filter-btn min-h-[34px] px-3 py-1 text-xs rounded-md whitespace-nowrap ' +
+                (active ? 'font-semibold bg-white text-slate-900 shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900');
+            });
+            renderEntregas();
+          });
+        });
+
+        document.getElementById('search-entregas').addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderEntregas();
+        });
+
+        document.getElementById('btn-open-config').addEventListener('click', () => {
+          document.getElementById('cfg-script-url').value = state.config.scriptUrl || '';
+          document.getElementById('cfg-pzfajo').value = state.config.piezasPorFajoDefault || 50;
+          document.getElementById('config-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-config').addEventListener('click', () => document.getElementById('config-modal').classList.add('hidden'));
+        document.getElementById('config-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'config-modal') document.getElementById('config-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-close-sig-modal').addEventListener('click', () => document.getElementById('sig-modal').classList.add('hidden'));
+        document.getElementById('sig-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'sig-modal') document.getElementById('sig-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-sync-now').addEventListener('click', () => syncFromSheets(false));
+
+        document.getElementById('config-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          state.config.scriptUrl = document.getElementById('cfg-script-url').value.trim();
+          state.config.piezasPorFajoDefault = Math.max(1, Number(document.getElementById('cfg-pzfajo').value) || 50);
+          document.getElementById('mov-pzfajo').value = String(state.config.piezasPorFajoDefault);
+          state.remoteTablero = null;
+          persistLocal();
+          document.getElementById('config-modal').classList.add('hidden');
+          renderAll();
+          if (state.config.scriptUrl) {
+            await syncFromSheets(false);
+          } else {
+            showToast('Configuración guardada localmente.', 'success');
+          }
+        });
+
+        document.getElementById('mov-pzfajo').value = String(state.config.piezasPorFajoDefault || 50);
+        setTab('registrar');
+        renderAll();
+        if (state.config.scriptUrl) {
+          syncFromSheets(true);
+        }
+      })();
+    </script>
+  </body>
+</html>
