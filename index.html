@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Control de Periódicos</title>
+    <title>Control de Inventario Oficina · 5 Productos</title>
     <meta
       name="description"
-      content="Control de inventario de periódicos en 5 pallets (Oficina y Bodega) con firma táctil guardada directamente en Google Sheets, sin Google Drive."
+      content="Control de inventario concentrado en Oficina (Periódicos, Playeras, Gorras, Chalecos y Tabletas) con firma táctil en Google Sheets, envío de ficha a correo y ficha imprimible."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -50,16 +50,48 @@
         outline: 2px solid #1d4ed8;
         outline-offset: 2px;
       }
+      @media print {
+        body {
+          background: #ffffff !important;
+          padding: 0 !important;
+        }
+        body > :not(#print-ficha-overlay) {
+          display: none !important;
+        }
+        #print-ficha-overlay {
+          display: block !important;
+          position: static !important;
+          background: #ffffff !important;
+          padding: 0 !important;
+        }
+        .no-print {
+          display: none !important;
+        }
+        .ficha-sheet {
+          border: 1.5px solid #0f172a !important;
+          box-shadow: none !important;
+          max-width: 100% !important;
+          padding: 20px !important;
+        }
+      }
     </style>
   </head>
   <body class="bg-[#F6F7F8] text-[#0F172A] antialiased pb-20 md:pb-12">
-    <header class="bg-white border-b border-slate-200 md:sticky md:top-0 z-30">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-        <span class="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-          Control de Periódicos
-        </span>
+    <header class="bg-white border-b border-slate-200 md:sticky md:top-0 z-30 no-print">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap truncate">
+            Control de Inventario · Oficina
+          </span>
+          <span class="hidden sm:inline-block text-xs font-medium text-slate-500 whitespace-nowrap">
+            · Kim Zepeda
+          </span>
+        </div>
 
         <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <button type="button" data-tab-nav="tablero" class="tab-nav-link hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+            Tablero
+          </button>
           <button type="button" data-tab-nav="conteo" class="tab-nav-link hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
             Conteo Inicial
           </button>
@@ -67,7 +99,7 @@
             Registrar Entrega
           </button>
           <button type="button" data-tab-nav="entregas" class="tab-nav-link hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
-            Quiénes han recibido
+            Historial
           </button>
         </nav>
 
@@ -83,201 +115,69 @@
       </div>
     </header>
 
-    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-      <!-- 1. TABLERO ARRIBA -->
-      <section class="space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-          <div>
-            <p class="text-xs font-medium text-slate-500">1 producto (Periódico) · 5 pallets (1 en Oficina · 4 en Bodega)</p>
-            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1">
-              Tablero de Control
-            </h1>
-          </div>
-          <div class="flex items-center gap-3 text-xs text-slate-600">
-            <span id="sync-status-text">Conectado a Google Sheets · Sin Google Drive</span>
-            <button
-              id="btn-sync-now"
-              type="button"
-              class="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              Actualizar Sheets
-            </button>
-          </div>
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 no-print">
+      <!-- ENCABEZADO Y SINCRONIZACIÓN -->
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div>
+          <p class="text-xs font-medium text-slate-500">
+            Resguardo único en Oficina · Responsable: Kim Zepeda · 5 Productos
+          </p>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1">
+            Inventario en Oficina
+          </h1>
         </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="bg-slate-900 text-white rounded-xl p-5 sm:p-6 flex flex-col justify-between">
-            <p class="text-xs font-medium text-slate-300">Total disponible (Oficina + Bodega)</p>
-            <div class="mt-3">
-              <p id="kpi-total-piezas" class="font-mono text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight">0</p>
-              <p class="text-xs text-slate-300 mt-1">periódicos disponibles</p>
-            </div>
-            <div class="mt-4 pt-3 border-t border-slate-700/80 text-xs text-slate-300 flex items-center justify-between gap-2 font-mono tabular-nums">
-              <span id="kpi-total-fajos">0 fajos · 0 sueltas</span>
-              <span id="kpi-entregas-count">0 entregas</span>
-            </div>
-          </div>
-
-          <div class="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-xs text-slate-500">
-              <span class="font-semibold text-slate-700">Oficina</span>
-              <span>Pallet 1</span>
-            </div>
-            <div class="mt-3">
-              <p id="kpi-oficina-piezas" class="font-mono text-3xl sm:text-4xl font-semibold tabular-nums text-slate-900 tracking-tight">0</p>
-              <p class="text-xs text-slate-500 mt-1">periódicos en Oficina</p>
-            </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600 font-mono tabular-nums">
-              <span id="kpi-oficina-fajos">0 fajos · 0 sueltas</span>
-            </div>
-          </div>
-
-          <div class="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-xs text-slate-500">
-              <span class="font-semibold text-slate-700">Bodega (Enlace)</span>
-              <span>Pallets 2 a 5</span>
-            </div>
-            <div class="mt-3">
-              <p id="kpi-bodega-piezas" class="font-mono text-3xl sm:text-4xl font-semibold tabular-nums text-slate-900 tracking-tight">0</p>
-              <p class="text-xs text-slate-500 mt-1">periódicos en Bodega</p>
-            </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600 font-mono tabular-nums">
-              <span id="kpi-bodega-fajos">0 fajos · 0 sueltas</span>
-            </div>
-          </div>
+        <div class="flex items-center gap-3 text-xs text-slate-600">
+          <span id="sync-status-text">Conectado a Google Sheets · Respaldo por correo</span>
+          <button
+            id="btn-sync-now"
+            type="button"
+            class="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+          >
+            Actualizar Sheets
+          </button>
         </div>
-      </section>
+      </div>
 
       <!-- SELECTOR DE PESTAÑAS -->
-      <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/80 rounded-xl" role="tablist">
-        <button type="button" role="tab" data-tab="conteo" class="main-tab-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap truncate">
-          Conteo Inicial
-        </button>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-slate-200/80 rounded-xl" role="tablist">
         <button type="button" role="tab" data-tab="registrar" class="main-tab-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap truncate">
           Registrar Entrega
         </button>
+        <button type="button" role="tab" data-tab="tablero" class="main-tab-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap truncate">
+          Tablero Bodega
+        </button>
+        <button type="button" role="tab" data-tab="conteo" class="main-tab-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap truncate">
+          Conteo Inicial
+        </button>
         <button type="button" role="tab" data-tab="entregas" class="main-tab-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-lg transition-colors whitespace-nowrap truncate">
-          Quiénes han recibido
+          Historial y Fichas
         </button>
       </div>
 
-      <!-- PESTAÑA 1: CONTEO INICIAL -->
-      <section id="panel-conteo" class="space-y-5">
+      <!-- PESTAÑA 1: REGISTRAR ENTREGA / RECEPCIÓN -->
+      <section id="panel-registrar" class="space-y-4">
         <div>
-          <h2 class="text-xl font-bold text-slate-900">Conteo Inicial de los 5 Pallets</h2>
+          <h2 class="text-xl font-bold text-slate-900">Registrar Entrega o Recepción en Oficina</h2>
           <p class="text-sm text-slate-600 mt-0.5">
-            Captura fajos, piezas por fajo y sueltas de Oficina (Pallet 1) y Bodega (Pallets 2 a 5), y firma en pantalla.
-          </p>
-        </div>
-
-        <div id="pallets-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-
-        <form id="conteo-form" class="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-5 space-y-4">
-              <div>
-                <h3 class="text-base font-bold text-slate-900">Validación del Conteo Inicial</h3>
-                <p class="text-xs text-slate-500 mt-0.5">
-                  La firma se guarda en blanco y negro ligero dentro de la columna J de <code>Conteo_Inicial</code>.
-                </p>
-              </div>
-
-              <div>
-                <label for="conteo-responsable" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Nombre del responsable / enlace *
-                </label>
-                <input
-                  id="conteo-responsable"
-                  type="text"
-                  required
-                  placeholder="Ej. Carlos Mendoza · Enlace Bodega"
-                  class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900"
-                />
-              </div>
-
-              <div class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-600">Total del conteo inicial</span>
-                <span id="conteo-grand-total" class="font-mono text-lg font-semibold tabular-nums text-slate-900">0 pzs</span>
-              </div>
-
-              <div id="conteo-saved-sig-box" class="hidden p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
-                <p id="conteo-saved-sig-meta" class="text-[11px] text-slate-600"></p>
-                <img id="conteo-saved-sig-img" alt="Última firma del conteo inicial" class="h-14 w-auto bg-white border border-slate-200 rounded p-1" />
-              </div>
-            </div>
-
-            <div class="lg:col-span-7 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-xs font-semibold text-slate-700">
-                  Firma táctil del responsable / enlace *
-                </label>
-                <button
-                  id="btn-clear-conteo-sig"
-                  type="button"
-                  class="min-h-[36px] px-3 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
-                >
-                  Borrar firma
-                </button>
-              </div>
-              <div class="bg-white border-2 border-dashed border-slate-300 rounded-xl p-2">
-                <canvas id="canvas-conteo" width="260" height="100" class="sig-canvas w-full h-36 sm:h-40 bg-white rounded-lg cursor-crosshair block"></canvas>
-              </div>
-              <div class="flex items-center justify-between text-[11px] text-slate-500">
-                <span>Firma con el dedo en el celular o con el mouse</span>
-                <span id="conteo-sig-bytes" class="font-mono tabular-nums">Sin trazo</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="pt-3 border-t border-slate-100 flex justify-end">
-            <button
-              id="btn-save-conteo"
-              type="submit"
-              class="min-h-[48px] px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap"
-            >
-              Guardar Conteo Inicial
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <!-- PESTAÑA 2: REGISTRAR ENTREGA / MOVIMIENTO -->
-      <section id="panel-registrar" class="hidden space-y-4">
-        <div>
-          <h2 class="text-xl font-bold text-slate-900">Registrar Entrega / Movimiento</h2>
-          <p class="text-sm text-slate-600 mt-0.5">
-            Registra la salida o traspaso con firma táctil ligera (PNG 260×100 B&amp;N) directo en Google Sheets.
+            Todo el material sale o entra desde Oficina. Al guardar se envía respaldo a tu correo y se abre la ficha lista para imprimir.
           </p>
         </div>
 
         <form id="movement-form" class="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-6">
           <div class="space-y-2">
             <label class="block text-sm font-semibold text-slate-800">Tipo de movimiento</label>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg" role="radiogroup">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg" role="radiogroup">
               <button type="button" data-mov-type="Entrega a persona" class="mov-type-btn min-h-[44px] px-3 py-2 text-sm font-semibold rounded-md bg-white text-slate-900 shadow-sm">
                 Entrega a persona
               </button>
-              <button type="button" data-mov-type="Traspaso de Bodega a Oficina" class="mov-type-btn min-h-[44px] px-3 py-2 text-sm font-medium rounded-md text-slate-600 hover:text-slate-900">
-                Traspaso Bodega a Oficina
-              </button>
               <button type="button" data-mov-type="Recepción" class="mov-type-btn min-h-[44px] px-3 py-2 text-sm font-medium rounded-md text-slate-600 hover:text-slate-900">
-                Recepción
+                Recepción en Oficina
               </button>
             </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-6 space-y-4">
-              <div>
-                <label for="mov-origen" id="mov-origen-label" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Origen
-                </label>
-                <select id="mov-origen" class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900">
-                  <option value="Oficina">Oficina (Pallet 1)</option>
-                  <option value="Bodega">Bodega (Pallets 2 a 5)</option>
-                </select>
-              </div>
-
+            <div class="lg:col-span-7 space-y-5">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label for="mov-persona" id="mov-persona-label" class="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -298,48 +198,88 @@
                   <input
                     id="mov-telefono"
                     type="text"
-                    placeholder="Ej. 662 123 4567 · Ruta Sur"
+                    placeholder="Ej. 662 123 4567 · Brigada Norte"
                     class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900"
                   />
                 </div>
               </div>
 
-              <div class="grid grid-cols-3 gap-3">
-                <div>
-                  <label for="mov-fajos" class="block text-xs font-semibold text-slate-700 mb-1.5">Fajos</label>
-                  <input id="mov-fajos" type="number" min="0" inputmode="numeric" value="0"
-                    class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+              <!-- CONTEO POR PRODUCTO (5 PRODUCTOS) -->
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <label class="block text-xs font-semibold text-slate-700">
+                    Cantidad por producto (anota solo los que apliquen)
+                  </label>
+                  <span class="text-[11px] text-slate-500">Chalecos y Tabletas listos para cuando lleguen</span>
                 </div>
-                <div>
-                  <label for="mov-pzfajo" class="block text-xs font-semibold text-slate-700 mb-1.5">Pzs / fajo</label>
-                  <input id="mov-pzfajo" type="number" min="1" inputmode="numeric" value="50"
-                    class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
-                </div>
-                <div>
-                  <label for="mov-sueltas" class="block text-xs font-semibold text-slate-700 mb-1.5">Sueltas</label>
-                  <input id="mov-sueltas" type="number" min="0" inputmode="numeric" value="0"
-                    class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
-                </div>
-              </div>
 
-              <div class="flex items-center justify-between px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg">
-                <span class="text-xs font-semibold text-slate-700">Total automático de periódicos</span>
-                <span id="mov-total-preview" class="font-mono text-xl font-semibold tabular-nums text-slate-900">0 pzs</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                    <div class="flex items-center justify-between mb-1">
+                      <label for="prod-periodicos" class="text-xs font-semibold text-slate-800">Periódicos</label>
+                      <span id="avail-periodicos" class="text-[11px] font-mono tabular-nums text-slate-500">Disp: 0</span>
+                    </div>
+                    <input id="prod-periodicos" type="number" min="0" inputmode="numeric" value="0"
+                      class="prod-qty-input w-full min-h-[42px] px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                  </div>
+
+                  <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                    <div class="flex items-center justify-between mb-1">
+                      <label for="prod-playeras" class="text-xs font-semibold text-slate-800">Playeras</label>
+                      <span id="avail-playeras" class="text-[11px] font-mono tabular-nums text-slate-500">Disp: 0</span>
+                    </div>
+                    <input id="prod-playeras" type="number" min="0" inputmode="numeric" value="0"
+                      class="prod-qty-input w-full min-h-[42px] px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                  </div>
+
+                  <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                    <div class="flex items-center justify-between mb-1">
+                      <label for="prod-gorras" class="text-xs font-semibold text-slate-800">Gorras</label>
+                      <span id="avail-gorras" class="text-[11px] font-mono tabular-nums text-slate-500">Disp: 0</span>
+                    </div>
+                    <input id="prod-gorras" type="number" min="0" inputmode="numeric" value="0"
+                      class="prod-qty-input w-full min-h-[42px] px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                  </div>
+
+                  <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                    <div class="flex items-center justify-between mb-1">
+                      <label for="prod-chalecos" class="text-xs font-semibold text-slate-800">Chalecos</label>
+                      <span id="avail-chalecos" class="text-[11px] font-mono tabular-nums text-slate-500">Disp: 0</span>
+                    </div>
+                    <input id="prod-chalecos" type="number" min="0" inputmode="numeric" value="0"
+                      class="prod-qty-input w-full min-h-[42px] px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                  </div>
+
+                  <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                    <div class="flex items-center justify-between mb-1">
+                      <label for="prod-tabletas" class="text-xs font-semibold text-slate-800">Tabletas</label>
+                      <span id="avail-tabletas" class="text-[11px] font-mono tabular-nums text-slate-500">Disp: 0</span>
+                    </div>
+                    <input id="prod-tabletas" type="number" min="0" inputmode="numeric" value="0"
+                      class="prod-qty-input w-full min-h-[42px] px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                  </div>
+
+                  <div class="p-3 bg-slate-900 text-white rounded-lg flex flex-col justify-between">
+                    <span class="text-[11px] font-medium text-slate-300">Total del movimiento</span>
+                    <span id="mov-total-preview" class="font-mono text-xl font-semibold tabular-nums">0</span>
+                  </div>
+                </div>
               </div>
 
               <div>
-                <label for="mov-notas" class="block text-xs font-semibold text-slate-700 mb-1.5">Notas (opcional)</label>
-                <input id="mov-notas" type="text" placeholder="Observaciones breves"
+                <label for="mov-notas" class="block text-xs font-semibold text-slate-700 mb-1.5">Observaciones (opcional)</label>
+                <input id="mov-notas" type="text" placeholder="Ej. Tallas mixtas, evento de la tarde, etc."
                   class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900" />
               </div>
             </div>
 
-            <div class="lg:col-span-6 flex flex-col justify-between bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
+            <!-- FIRMA TÁCTIL DIGITAL EN CELDA -->
+            <div class="lg:col-span-5 flex flex-col justify-between bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <p id="mov-sig-title" class="text-sm font-bold text-slate-900">Firma táctil de recibido *</p>
                   <p class="text-xs text-slate-600 mt-0.5">
-                    PNG ligero 260×100 B&amp;N (&lt; 5,000 caracteres) directo en la celda de Google Sheets.
+                    Se guarda en la celda de Sheets y además podrás imprimir la ficha para firma física.
                   </p>
                 </div>
                 <button
@@ -347,41 +287,150 @@
                   type="button"
                   class="min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg shrink-0"
                 >
-                  Borrar firma
+                  Borrar
                 </button>
               </div>
 
               <div class="bg-white border-2 border-dashed border-slate-300 rounded-xl p-2">
-                <canvas id="canvas-mov" width="260" height="100" class="sig-canvas w-full h-44 sm:h-48 bg-white rounded-lg cursor-crosshair block"></canvas>
+                <canvas id="canvas-mov" width="260" height="100" class="sig-canvas w-full h-44 bg-white rounded-lg cursor-crosshair block"></canvas>
               </div>
 
               <div class="flex items-center justify-between text-[11px] text-slate-500">
-                <span>La pantalla no se moverá al firmar con el dedo</span>
+                <span>Firma con el dedo en pantalla</span>
                 <span id="mov-sig-bytes" class="font-mono tabular-nums">Sin trazo</span>
               </div>
             </div>
           </div>
 
           <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <p id="mov-stock-hint" class="text-xs text-slate-500"></p>
+            <p class="text-xs text-slate-500">
+              Al guardar: se envía la ficha a tu correo y se muestra lista para imprimir.
+            </p>
             <button
               id="btn-submit-mov"
               type="submit"
-              class="min-h-[48px] px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0"
+              class="min-h-[48px] px-6 py-2.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
-              Guardar movimiento
+              Guardar y generar ficha
             </button>
           </div>
         </form>
       </section>
 
-      <!-- PESTAÑA 3: QUIÉNES HAN RECIBIDO -->
+      <!-- PESTAÑA 2: TABLERO DE CONTROL DE BODEGA / OFICINA (5 PRODUCTOS) -->
+      <section id="panel-tablero" class="hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Tablero de Control en Oficina</h2>
+            <p class="text-sm text-slate-600 mt-0.5">
+              Existencias en tiempo real de los 5 productos resguardados en Oficina por Kim Zepeda.
+            </p>
+          </div>
+        </div>
+
+        <div id="tablero-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
+
+        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                  <th class="px-4 py-3">Producto</th>
+                  <th class="px-4 py-3 text-right">Conteo Inicial</th>
+                  <th class="px-4 py-3 text-right">Recepciones (+)</th>
+                  <th class="px-4 py-3 text-right">Entregas (-)</th>
+                  <th class="px-4 py-3 text-right">Saldo Actual</th>
+                  <th class="px-4 py-3">Estatus</th>
+                </tr>
+              </thead>
+              <tbody id="tablero-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 3: CONTEO INICIAL POR PRODUCTO -->
+      <section id="panel-conteo" class="hidden space-y-5">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Conteo Inicial por Producto</h2>
+          <p class="text-sm text-slate-600 mt-0.5">
+            Registra el inventario inicial en Oficina para Periódicos, Playeras, Gorras, Chalecos y Tabletas. Responsable: Kim Zepeda.
+          </p>
+        </div>
+
+        <div id="productos-conteo-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+        <form id="conteo-form" class="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Validación de Conteo Inicial</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Responsable único en Oficina: <strong>Kim Zepeda</strong>.
+                </p>
+              </div>
+
+              <div>
+                <label for="conteo-responsable" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Responsable *
+                </label>
+                <input
+                  id="conteo-responsable"
+                  type="text"
+                  required
+                  value="Kim Zepeda"
+                  class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900"
+                />
+              </div>
+
+              <div class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-600">Total inicial sumado</span>
+                <span id="conteo-grand-total" class="font-mono text-lg font-semibold tabular-nums text-slate-900">0</span>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-semibold text-slate-700">
+                  Firma táctil de verificación *
+                </label>
+                <button
+                  id="btn-clear-conteo-sig"
+                  type="button"
+                  class="min-h-[36px] px-3 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+                >
+                  Borrar firma
+                </button>
+              </div>
+              <div class="bg-white border-2 border-dashed border-slate-300 rounded-xl p-2">
+                <canvas id="canvas-conteo" width="260" height="100" class="sig-canvas w-full h-36 bg-white rounded-lg cursor-crosshair block"></canvas>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>Firma con el dedo en pantalla</span>
+                <span id="conteo-sig-bytes" class="font-mono tabular-nums">Sin trazo</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 flex justify-end">
+            <button
+              id="btn-save-conteo"
+              type="submit"
+              class="min-h-[48px] px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap"
+            >
+              Guardar Conteo Inicial
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- PESTAÑA 4: HISTORIAL Y REIMPRESIÓN DE FICHAS -->
       <section id="panel-entregas" class="hidden space-y-4">
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
           <div>
-            <h2 class="text-xl font-bold text-slate-900">Quiénes han recibido</h2>
+            <h2 class="text-xl font-bold text-slate-900">Entregas y Movimientos Registrados</h2>
             <p class="text-sm text-slate-600 mt-0.5">
-              Historial de entregas con vista previa de la firma recuperada desde Google Sheets.
+              Consulta quién recibió, qué productos se llevaron y abre o reimprime la ficha de entrega en cualquier momento.
             </p>
           </div>
 
@@ -389,18 +438,15 @@
             <input
               id="search-entregas"
               type="search"
-              placeholder="Buscar persona, área o ID firma..."
+              placeholder="Buscar persona, folio o área..."
               class="min-h-[40px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 sm:w-60"
             />
-            <div class="flex items-center gap-1 p-1 bg-slate-200/75 rounded-lg overflow-x-auto">
-              <button type="button" data-filter="Entrega a persona" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm whitespace-nowrap">
-                Entregas
-              </button>
-              <button type="button" data-filter="Todos" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap">
+            <div class="flex items-center gap-1 p-1 bg-slate-200/75 rounded-lg">
+              <button type="button" data-filter="Todos" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm whitespace-nowrap">
                 Todos
               </button>
-              <button type="button" data-filter="Traspaso de Bodega a Oficina" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap">
-                Traspasos
+              <button type="button" data-filter="Entrega a persona" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap">
+                Entregas
               </button>
               <button type="button" data-filter="Recepción" class="filter-btn min-h-[34px] px-3 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap">
                 Recepciones
@@ -413,20 +459,22 @@
       </section>
     </main>
 
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 h-14 grid grid-cols-3 items-center text-xs font-medium text-slate-600">
-      <button type="button" data-tab-mobile="conteo" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Conteo</button>
+    <!-- BARRA INFERIOR EN MÓVIL -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 h-14 grid grid-cols-4 items-center text-xs font-medium text-slate-600 no-print">
       <button type="button" data-tab-mobile="registrar" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Registrar</button>
-      <button type="button" data-tab-mobile="entregas" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Recibidos</button>
+      <button type="button" data-tab-mobile="tablero" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Tablero</button>
+      <button type="button" data-tab-mobile="conteo" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Conteo</button>
+      <button type="button" data-tab-mobile="entregas" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Historial</button>
     </nav>
 
-    <!-- Modal Ajustes (con URL ya precargada) -->
-    <div id="config-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+    <!-- MODAL AJUSTES -->
+    <div id="config-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 no-print">
       <div class="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-5 sm:p-6 space-y-5">
         <div class="flex items-start justify-between gap-4">
           <div>
             <h3 class="text-lg font-bold text-slate-900">Ajustes de Conexión</h3>
             <p class="text-xs text-slate-600 mt-0.5">
-              La URL de tu Google Sheets ya viene integrada por defecto en el sistema.
+              Enlace activo a Google Sheets para Oficina (5 productos).
             </p>
           </div>
           <button id="btn-close-config" type="button" class="min-h-[40px] px-2 text-xs font-semibold text-slate-500 hover:text-slate-900">
@@ -437,25 +485,12 @@
         <form id="config-form" class="space-y-4">
           <div>
             <label for="cfg-script-url" class="block text-xs font-semibold text-slate-700 mb-1.5">
-              URL de Google Apps Script (Aplicación web)
+              URL de Google Apps Script (/exec)
             </label>
             <input
               id="cfg-script-url"
               type="url"
               class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900"
-            />
-          </div>
-
-          <div>
-            <label for="cfg-pzfajo" class="block text-xs font-semibold text-slate-700 mb-1.5">
-              Piezas por fajo (predeterminado)
-            </label>
-            <input
-              id="cfg-pzfajo"
-              type="number"
-              min="1"
-              value="50"
-              class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900"
             />
           </div>
 
@@ -468,41 +503,77 @@
       </div>
     </div>
 
-    <!-- Modal Ampliar Firma -->
-    <div id="sig-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div class="bg-white rounded-xl max-w-md w-full overflow-hidden">
-        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-          <div class="min-w-0">
-            <p id="sig-modal-title" class="text-sm font-bold text-slate-900 truncate"></p>
-            <p id="sig-modal-sub" class="text-xs text-slate-500 truncate"></p>
+    <!-- MODAL / VISTA IMPRIMIBLE DE FICHA DE ENTREGA -->
+    <div id="print-ficha-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs overflow-y-auto p-4 sm:p-8">
+      <div class="max-w-2xl mx-auto space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 no-print">
+          <div id="ficha-mail-status" class="text-xs font-medium text-emerald-700"></div>
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-print-ficha"
+              type="button"
+              class="min-h-[40px] px-4 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs sm:text-sm font-semibold rounded-lg"
+            >
+              Imprimir ficha
+            </button>
+            <button
+              id="btn-close-ficha"
+              type="button"
+              class="min-h-[40px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold rounded-lg"
+            >
+              Cerrar
+            </button>
           </div>
-          <button id="btn-close-sig-modal" type="button" class="min-h-[40px] px-2 text-xs font-semibold text-slate-600 hover:text-slate-900">
-            Cerrar
-          </button>
         </div>
-        <div class="p-6 bg-slate-50 flex items-center justify-center">
-          <img id="sig-modal-img" alt="Firma de recibido" class="w-full max-w-[320px] bg-white border border-slate-200 rounded-lg p-3" />
-        </div>
+
+        <div id="ficha-printable-content" class="ficha-sheet bg-white border-2 border-slate-900 rounded-xl p-6 sm:p-8 shadow-lg space-y-5"></div>
       </div>
     </div>
 
-    <div id="toast" class="hidden fixed top-4 right-4 z-50 max-w-sm px-4 py-3 rounded-lg text-sm font-medium shadow-lg"></div>
+    <div id="toast" class="hidden fixed top-4 right-4 z-50 max-w-sm px-4 py-3 rounded-lg text-sm font-medium shadow-lg no-print"></div>
 
     <script>
       (function () {
-        const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzmXTQqFJ2aLNo8bQI5shPDMZNaDQlIQ4RiRAsC78B-F6-FVzECOCp7EIbuGMzRbn95/exec';
+        const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyJHcpGeQW-xv06I1vN7VmtEq0FLNRA6oSTL4IrrG0Vx__lzgYSCcKvx1ZU522Mks8EHA/exec';
 
-        const STORAGE_PALLETS = 'cp_sig_pallets_limpio_v1';
-        const STORAGE_MOVS = 'cp_sig_movs_limpio_v1';
-        const STORAGE_CONFIG = 'cp_sig_config_limpio_v1';
+        const STORAGE_TABLERO = 'cp5_tablero_v1';
+        const STORAGE_CONTEO = 'cp5_conteo_v1';
+        const STORAGE_MOVS = 'cp5_movs_v1';
+        const STORAGE_CONFIG = 'cp5_config_v1';
 
-        const INITIAL_PALLETS = [
-          { id: 'P1', nombre: 'Pallet 1', ubicacion: 'Oficina', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
-          { id: 'P2', nombre: 'Pallet 2', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
-          { id: 'P3', nombre: 'Pallet 3', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
-          { id: 'P4', nombre: 'Pallet 4', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
-          { id: 'P5', nombre: 'Pallet 5', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
+        const PRODUCTOS_META = [
+          { key: 'periodicos', nombre: 'Periódicos', unidad: 'Ejemplares', pzpDefault: 50 },
+          { key: 'playeras', nombre: 'Playeras', unidad: 'Piezas', pzpDefault: 1 },
+          { key: 'gorras', nombre: 'Gorras', unidad: 'Piezas', pzpDefault: 1 },
+          { key: 'chalecos', nombre: 'Chalecos', unidad: 'Piezas', pzpDefault: 1 },
+          { key: 'tabletas', nombre: 'Tabletas', unidad: 'Equipos', pzpDefault: 1 },
         ];
+
+        function defaultTablero() {
+          return PRODUCTOS_META.map(p => ({
+            producto: p.nombre,
+            inicial: 0,
+            recepciones: 0,
+            entregas: 0,
+            saldo: 0,
+            unidad: p.unidad,
+            estatus: 'Sin Stock / Pendiente',
+          }));
+        }
+
+        function defaultConteo() {
+          return PRODUCTOS_META.map(p => ({
+            producto: p.nombre,
+            responsable: 'Kim Zepeda',
+            fecha: '',
+            paquetes: 0,
+            piezasPorPaquete: p.pzpDefault,
+            sueltas: 0,
+            total: 0,
+            firmaId: '',
+            firmaBase64: '',
+          }));
+        }
 
         function loadJson(key, fallback) {
           try {
@@ -513,25 +584,24 @@
           }
         }
 
-        const savedConfig = loadJson(STORAGE_CONFIG, { scriptUrl: DEFAULT_SCRIPT_URL, piezasPorFajoDefault: 50 });
-        if (!savedConfig.scriptUrl) {
-          savedConfig.scriptUrl = DEFAULT_SCRIPT_URL;
-        }
+        const savedConfig = loadJson(STORAGE_CONFIG, { scriptUrl: DEFAULT_SCRIPT_URL });
+        if (!savedConfig.scriptUrl) savedConfig.scriptUrl = DEFAULT_SCRIPT_URL;
 
         let state = {
           activeTab: 'registrar',
-          pallets: loadJson(STORAGE_PALLETS, INITIAL_PALLETS),
+          tablero: loadJson(STORAGE_TABLERO, defaultTablero()),
+          conteoInicial: loadJson(STORAGE_CONTEO, defaultConteo()),
           movements: loadJson(STORAGE_MOVS, []),
-          remoteTablero: null,
           config: savedConfig,
           movType: 'Entrega a persona',
-          filterType: 'Entrega a persona',
+          filterType: 'Todos',
           searchQuery: '',
         };
 
         function persistLocal() {
           try {
-            localStorage.setItem(STORAGE_PALLETS, JSON.stringify(state.pallets));
+            localStorage.setItem(STORAGE_TABLERO, JSON.stringify(state.tablero));
+            localStorage.setItem(STORAGE_CONTEO, JSON.stringify(state.conteoInicial));
             localStorage.setItem(STORAGE_MOVS, JSON.stringify(state.movements));
             localStorage.setItem(STORAGE_CONFIG, JSON.stringify(state.config));
           } catch (_) {}
@@ -551,28 +621,28 @@
         }
 
         function formatNum(n) {
-          return new Intl.NumberFormat('es-MX').format(Math.max(0, Math.round(Number(n) || 0)));
+          return new Intl.NumberFormat('es-MX').format(Math.round(Number(n) || 0));
         }
 
         function formatDate(iso) {
-          if (!iso) return 'Sin registro';
+          if (!iso) return 'Sin fecha';
           const d = new Date(iso);
           if (Number.isNaN(d.getTime())) return iso;
           return new Intl.DateTimeFormat('es-MX', {
-            day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+            day: '2-digit', month: 'short', year: 'numeric'
           }).format(d);
         }
 
         function shortSigId(prefix) {
-          return prefix + '-' + Date.now().toString(36).slice(-3).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
+          return prefix + '-' + Date.now().toString(36).slice(-3).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
         }
 
         let toastTimer = null;
         function showToast(text, type) {
           const el = document.getElementById('toast');
           el.textContent = text;
-          el.className = 'fixed top-4 right-4 z-50 max-w-sm px-4 py-3 rounded-lg text-sm font-medium shadow-lg ' +
-            (type === 'error' ? 'bg-red-700 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-700 text-white');
+          el.className = 'fixed top-4 right-4 z-50 max-w-sm px-4 py-3 rounded-lg text-sm font-medium shadow-lg no-print ' +
+            (type === 'error' ? 'bg-red-700 text-white' : 'bg-emerald-700 text-white');
           el.classList.remove('hidden');
           clearTimeout(toastTimer);
           toastTimer = setTimeout(() => el.classList.add('hidden'), 4500);
@@ -632,8 +702,7 @@
             drawing = false;
             ctx.closePath();
             if (label && hasInk) {
-              const exported = exportCompact();
-              label.textContent = exported.length + ' caracteres';
+              label.textContent = exportCompact().length + ' caracteres';
             }
           }
 
@@ -686,39 +755,12 @@
         const conteoPad = createSignaturePad('canvas-conteo', 'conteo-sig-bytes');
         const movPad = createSignaturePad('canvas-mov', 'mov-sig-bytes');
 
-        function computeTablero() {
-          if (state.remoteTablero) return state.remoteTablero;
-          const ofIni = state.pallets.filter(p => p.ubicacion === 'Oficina').reduce((a, p) => a + (Number(p.total) || 0), 0);
-          const boIni = state.pallets.filter(p => p.ubicacion === 'Bodega').reduce((a, p) => a + (Number(p.total) || 0), 0);
-          let ofD = 0, boD = 0;
-          state.movements.forEach(m => {
-            const q = Number(m.total) || 0;
-            if (m.tipo === 'Entrega a persona') {
-              if (m.origen === 'Oficina') ofD -= q; else boD -= q;
-            } else if (m.tipo === 'Traspaso de Bodega a Oficina') {
-              boD -= q; ofD += q;
-            } else if (m.tipo === 'Recepción') {
-              if (m.origen === 'Oficina') ofD += q; else boD += q;
-            }
-          });
-          const pfOf = Math.max(1, (state.pallets.find(p => p.ubicacion === 'Oficina') || {}).piezasPorFajo || state.config.piezasPorFajoDefault || 50);
-          const pfBo = Math.max(1, (state.pallets.find(p => p.ubicacion === 'Bodega') || {}).piezasPorFajo || state.config.piezasPorFajoDefault || 50);
-          const ofP = Math.max(0, ofIni + ofD);
-          const boP = Math.max(0, boIni + boD);
-          return {
-            oficina: { piezas: ofP, fajos: Math.floor(ofP / pfOf), sueltas: ofP % pfOf },
-            bodega: { piezas: boP, fajos: Math.floor(boP / pfBo), sueltas: boP % pfBo },
-            total: { piezas: ofP + boP, fajos: Math.floor(ofP / pfOf) + Math.floor(boP / pfBo), sueltas: (ofP % pfOf) + (boP % pfBo) },
-          };
-        }
-
-        function getActiveScriptUrl() {
+        function getScriptUrl() {
           return (state.config.scriptUrl || DEFAULT_SCRIPT_URL).trim();
         }
 
         async function postScript(payload) {
-          const url = getActiveScriptUrl();
-          const res = await fetch(url, {
+          const res = await fetch(getScriptUrl(), {
             method: 'POST',
             redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -731,7 +773,7 @@
         }
 
         async function syncFromSheets(silent) {
-          const url = getActiveScriptUrl();
+          const url = getScriptUrl();
           if (!url) return;
           const btn = document.getElementById('btn-sync-now');
           btn.textContent = 'Sincronizando...';
@@ -741,12 +783,12 @@
             const res = await fetch(url + sep + 'action=getData&_t=' + Date.now(), { redirect: 'follow' });
             const data = await res.json();
             if (!data.ok) throw new Error(data.error || 'No se pudo leer Google Sheets');
-            if (Array.isArray(data.conteoInicial) && data.conteoInicial.length) state.pallets = data.conteoInicial;
+            if (Array.isArray(data.tablero) && data.tablero.length) state.tablero = data.tablero;
+            if (Array.isArray(data.conteoInicial) && data.conteoInicial.length) state.conteoInicial = data.conteoInicial;
             if (Array.isArray(data.movimientos)) state.movements = data.movimientos;
-            if (data.tablero) state.remoteTablero = data.tablero;
             persistLocal();
             renderAll();
-            if (!silent) showToast('Datos y firmas actualizados desde Google Sheets.', 'success');
+            if (!silent) showToast('Datos actualizados desde Google Sheets.', 'success');
           } catch (err) {
             if (!silent) showToast(err.message || 'No se pudo conectar con Google Sheets.', 'error');
           } finally {
@@ -757,7 +799,7 @@
 
         function setTab(tab) {
           state.activeTab = tab;
-          ['conteo', 'registrar', 'entregas'].forEach(t => {
+          ['registrar', 'tablero', 'conteo', 'entregas'].forEach(t => {
             document.getElementById('panel-' + t).classList.toggle('hidden', t !== tab);
           });
           document.querySelectorAll('.main-tab-btn').forEach(b => {
@@ -777,133 +819,254 @@
           });
         }
 
-        function renderTablero() {
-          const t = computeTablero();
-          document.getElementById('kpi-total-piezas').textContent = formatNum(t.total.piezas);
-          document.getElementById('kpi-total-fajos').textContent = formatNum(t.total.fajos) + ' fajos · ' + formatNum(t.total.sueltas) + ' sueltas';
-          const nEntregas = state.movements.filter(m => m.tipo === 'Entrega a persona').length;
-          document.getElementById('kpi-entregas-count').textContent = nEntregas + (nEntregas === 1 ? ' entrega' : ' entregas');
-
-          document.getElementById('kpi-oficina-piezas').textContent = formatNum(t.oficina.piezas);
-          document.getElementById('kpi-oficina-fajos').textContent = formatNum(t.oficina.fajos) + ' fajos · ' + formatNum(t.oficina.sueltas) + ' sueltas';
-
-          document.getElementById('kpi-bodega-piezas').textContent = formatNum(t.bodega.piezas);
-          document.getElementById('kpi-bodega-fajos').textContent = formatNum(t.bodega.fajos) + ' fajos · ' + formatNum(t.bodega.sueltas) + ' sueltas';
-
-          document.getElementById('sync-status-text').textContent = 'Conectado a Google Sheets · Sin Google Drive';
+        function getSaldoProducto(nombreProducto) {
+          const found = state.tablero.find(x => x.producto === nombreProducto);
+          return found ? Number(found.saldo) || 0 : 0;
         }
 
-        function renderPallets() {
-          const grid = document.getElementById('pallets-grid');
-          grid.innerHTML = state.pallets.map(p => {
-            const total = (Number(p.fajos) || 0) * (Number(p.piezasPorFajo) || 50) + (Number(p.sueltas) || 0);
+        function updateAvailBadges() {
+          PRODUCTOS_META.forEach(p => {
+            const el = document.getElementById('avail-' + p.key);
+            if (el) el.textContent = 'Disp: ' + formatNum(getSaldoProducto(p.nombre));
+          });
+        }
+
+        function updateMovTotal() {
+          const sum = PRODUCTOS_META.reduce((acc, p) => {
+            return acc + Math.max(0, Number(document.getElementById('prod-' + p.key).value) || 0);
+          }, 0);
+          document.getElementById('mov-total-preview').textContent = formatNum(sum);
+        }
+
+        function refreshMovementUI() {
+          const personaLabel = document.getElementById('mov-persona-label');
+          const personaInput = document.getElementById('mov-persona');
+          const sigTitle = document.getElementById('mov-sig-title');
+
+          if (state.movType === 'Recepción') {
+            personaLabel.textContent = 'Proveedor o quién entrega en Oficina *';
+            personaInput.placeholder = 'Ej. Imprenta / Proveedor';
+            sigTitle.textContent = 'Firma táctil de recepción (opcional)';
+          } else {
+            personaLabel.textContent = 'Persona que recibe *';
+            personaInput.placeholder = 'Nombre completo';
+            sigTitle.textContent = 'Firma táctil de quien recibe *';
+          }
+          updateAvailBadges();
+          updateMovTotal();
+        }
+
+        function renderTablero() {
+          const cardsGrid = document.getElementById('tablero-cards-grid');
+          const tbody = document.getElementById('tablero-table-body');
+
+          cardsGrid.innerHTML = state.tablero.map(row => {
+            const hasStock = (Number(row.saldo) || 0) > 0;
             return `
-              <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3" data-pallet-card="${esc(p.id)}">
+              <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-800">${esc(row.producto)}</span>
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${hasStock ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+                    ${hasStock ? 'Disponible' : 'Sin stock'}
+                  </span>
+                </div>
+                <div class="mt-3">
+                  <p class="font-mono text-2xl font-semibold tabular-nums text-slate-900">${formatNum(row.saldo)}</p>
+                  <p class="text-[11px] text-slate-500 mt-0.5">${esc(row.unidad)} en Oficina</p>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          const totIni = state.tablero.reduce((a, r) => a + (Number(r.inicial) || 0), 0);
+          const totRec = state.tablero.reduce((a, r) => a + (Number(r.recepciones) || 0), 0);
+          const totEnt = state.tablero.reduce((a, r) => a + (Number(r.entregas) || 0), 0);
+          const totSal = state.tablero.reduce((a, r) => a + (Number(r.saldo) || 0), 0);
+
+          tbody.innerHTML = state.tablero.map(row => {
+            const hasStock = (Number(row.saldo) || 0) > 0;
+            return `
+              <tr class="border-b border-slate-100">
+                <td class="px-4 py-3 text-sm font-semibold text-slate-900">${esc(row.producto)}</td>
+                <td class="px-4 py-3 text-right font-mono text-sm tabular-nums text-slate-700">${formatNum(row.inicial)}</td>
+                <td class="px-4 py-3 text-right font-mono text-sm tabular-nums text-emerald-700">+${formatNum(row.recepciones)}</td>
+                <td class="px-4 py-3 text-right font-mono text-sm tabular-nums text-rose-700">-${formatNum(row.entregas)}</td>
+                <td class="px-4 py-3 text-right font-mono text-sm font-semibold tabular-nums text-slate-900">${formatNum(row.saldo)}</td>
+                <td class="px-4 py-3 text-xs font-medium ${hasStock ? 'text-emerald-700' : 'text-slate-500'}">${esc(row.estatus)}</td>
+              </tr>
+            `;
+          }).join('') + `
+            <tr class="bg-slate-50 font-bold text-slate-900">
+              <td class="px-4 py-3 text-sm">TOTAL GENERAL</td>
+              <td class="px-4 py-3 text-right font-mono text-sm tabular-nums">${formatNum(totIni)}</td>
+              <td class="px-4 py-3 text-right font-mono text-sm tabular-nums">+${formatNum(totRec)}</td>
+              <td class="px-4 py-3 text-right font-mono text-sm tabular-nums">-${formatNum(totEnt)}</td>
+              <td class="px-4 py-3 text-right font-mono text-sm tabular-nums">${formatNum(totSal)}</td>
+              <td class="px-4 py-3 text-xs text-slate-500">Oficina</td>
+            </tr>
+          `;
+        }
+
+        function renderConteoInicial() {
+          const grid = document.getElementById('productos-conteo-grid');
+          grid.innerHTML = state.conteoInicial.map((item, idx) => {
+            const meta = PRODUCTOS_META[idx] || PRODUCTOS_META[0];
+            const paq = Number(item.paquetes) || 0;
+            const pzp = Number(item.piezasPorPaquete) || meta.pzpDefault;
+            const sue = Number(item.sueltas) || 0;
+            const tot = paq * pzp + sue;
+            return `
+              <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3" data-conteo-card="${esc(meta.key)}">
                 <div class="flex items-start justify-between gap-2">
                   <div>
-                    <h3 class="text-base font-bold text-slate-900">${esc(p.nombre)}</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">${esc(p.ubicacion)} · ${esc(formatDate(p.ultimaActualizacion))}</p>
+                    <h3 class="text-base font-bold text-slate-900">${esc(meta.nombre)}</h3>
+                    <p class="text-xs text-slate-500">${esc(meta.unidad)} · Responsable: Kim Zepeda</p>
                   </div>
                   <div class="text-right">
-                    <p class="font-mono text-xl font-semibold tabular-nums text-slate-900" data-pallet-total="${esc(p.id)}">${formatNum(total)}</p>
-                    <p class="text-[11px] text-slate-500">periódicos</p>
+                    <p class="font-mono text-xl font-semibold tabular-nums text-slate-900" data-conteo-total="${esc(meta.key)}">${formatNum(tot)}</p>
+                    <p class="text-[11px] text-slate-500">total inicial</p>
                   </div>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
                   <div>
-                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fajos</label>
-                    <input type="number" min="0" inputmode="numeric" value="${Number(p.fajos) || 0}" data-field="fajos" data-id="${esc(p.id)}"
-                      class="pallet-input w-full min-h-[42px] px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Paq / Cajas</label>
+                    <input type="number" min="0" inputmode="numeric" value="${paq}" data-cfield="paquetes"
+                      class="conteo-input w-full min-h-[42px] px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
                   </div>
                   <div>
-                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pzs / fajo</label>
-                    <input type="number" min="1" inputmode="numeric" value="${Number(p.piezasPorFajo) || 50}" data-field="piezasPorFajo" data-id="${esc(p.id)}"
-                      class="pallet-input w-full min-h-[42px] px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pzs / Paq</label>
+                    <input type="number" min="1" inputmode="numeric" value="${pzp}" data-cfield="pzp"
+                      class="conteo-input w-full min-h-[42px] px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sueltas</label>
-                    <input type="number" min="0" inputmode="numeric" value="${Number(p.sueltas) || 0}" data-field="sueltas" data-id="${esc(p.id)}"
-                      class="pallet-input w-full min-h-[42px] px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                    <input type="number" min="0" inputmode="numeric" value="${sue}" data-cfield="sueltas"
+                      class="conteo-input w-full min-h-[42px] px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
                   </div>
                 </div>
               </div>
             `;
           }).join('');
 
-          const updateConteoTotals = () => {
+          const recalc = () => {
             let grand = 0;
-            grid.querySelectorAll('[data-pallet-card]').forEach(card => {
-              const id = card.dataset.palletCard;
-              const f = Math.max(0, Number(card.querySelector('[data-field="fajos"]').value) || 0);
-              const pf = Math.max(1, Number(card.querySelector('[data-field="piezasPorFajo"]').value) || 50);
-              const s = Math.max(0, Number(card.querySelector('[data-field="sueltas"]').value) || 0);
-              const tot = f * pf + s;
+            grid.querySelectorAll('[data-conteo-card]').forEach(card => {
+              const key = card.dataset.conteoCard;
+              const paq = Math.max(0, Number(card.querySelector('[data-cfield="paquetes"]').value) || 0);
+              const pzp = Math.max(1, Number(card.querySelector('[data-cfield="pzp"]').value) || 1);
+              const sue = Math.max(0, Number(card.querySelector('[data-cfield="sueltas"]').value) || 0);
+              const tot = paq * pzp + sue;
               grand += tot;
-              card.querySelector('[data-pallet-total="' + id + '"]').textContent = formatNum(tot);
+              card.querySelector('[data-conteo-total="' + key + '"]').textContent = formatNum(tot);
             });
-            document.getElementById('conteo-grand-total').textContent = formatNum(grand) + ' pzs';
+            document.getElementById('conteo-grand-total').textContent = formatNum(grand);
           };
 
-          grid.querySelectorAll('.pallet-input').forEach(inp => inp.addEventListener('input', updateConteoTotals));
-          updateConteoTotals();
-
-          const lastWithSig = state.pallets.find(p => isValidSig(p.firmaBase64));
-          const savedBox = document.getElementById('conteo-saved-sig-box');
-          if (lastWithSig) {
-            savedBox.classList.remove('hidden');
-            document.getElementById('conteo-saved-sig-meta').textContent =
-              'Último conteo firmado por ' + (lastWithSig.responsable || 'Responsable') +
-              (lastWithSig.firmaId ? ' · ' + lastWithSig.firmaId : '') +
-              ' · ' + formatDate(lastWithSig.ultimaActualizacion);
-            document.getElementById('conteo-saved-sig-img').src = lastWithSig.firmaBase64;
-            if (!document.getElementById('conteo-responsable').value && lastWithSig.responsable) {
-              document.getElementById('conteo-responsable').value = lastWithSig.responsable;
-            }
-          } else {
-            savedBox.classList.add('hidden');
-          }
+          grid.querySelectorAll('.conteo-input').forEach(inp => inp.addEventListener('input', recalc));
+          recalc();
         }
 
-        function refreshMovementUI() {
-          const origenSel = document.getElementById('mov-origen');
-          const origenLabel = document.getElementById('mov-origen-label');
-          const personaLabel = document.getElementById('mov-persona-label');
-          const personaInput = document.getElementById('mov-persona');
-          const sigTitle = document.getElementById('mov-sig-title');
-
-          if (state.movType === 'Traspaso de Bodega a Oficina') {
-            origenSel.value = 'Bodega';
-            origenSel.disabled = true;
-            origenLabel.textContent = 'Origen (fijo: Bodega → Oficina)';
-            personaLabel.textContent = 'Responsable del traspaso *';
-            personaInput.placeholder = 'Quién traslada a Oficina';
-            sigTitle.textContent = 'Firma táctil del responsable (opcional)';
-          } else if (state.movType === 'Recepción') {
-            origenSel.disabled = false;
-            origenLabel.textContent = 'Ubicación donde ingresa';
-            personaLabel.textContent = 'Proveedor o quién entrega *';
-            personaInput.placeholder = 'Imprenta / Repartidor';
-            sigTitle.textContent = 'Firma táctil de recepción (opcional)';
-          } else {
-            origenSel.disabled = false;
-            origenLabel.textContent = 'Origen';
-            personaLabel.textContent = 'Persona que recibe *';
-            personaInput.placeholder = 'Nombre completo';
-            sigTitle.textContent = 'Firma táctil de quien recibe *';
-          }
-
-          const t = computeTablero();
-          const avail = origenSel.value === 'Oficina' ? t.oficina.piezas : t.bodega.piezas;
-          document.getElementById('mov-stock-hint').textContent =
-            'Saldo actual en ' + origenSel.value + ': ' + formatNum(avail) + ' periódicos.';
-          updateMovTotal();
+        function resumenProductosMov(m) {
+          const partes = [];
+          if ((Number(m.periodicos) || 0) > 0) partes.push(formatNum(m.periodicos) + ' Periódicos');
+          if ((Number(m.playeras) || 0) > 0) partes.push(formatNum(m.playeras) + ' Playeras');
+          if ((Number(m.gorras) || 0) > 0) partes.push(formatNum(m.gorras) + ' Gorras');
+          if ((Number(m.chalecos) || 0) > 0) partes.push(formatNum(m.chalecos) + ' Chalecos');
+          if ((Number(m.tabletas) || 0) > 0) partes.push(formatNum(m.tabletas) + ' Tabletas');
+          return partes.length ? partes.join(' · ') : '0 unidades';
         }
 
-        function updateMovTotal() {
-          const f = Math.max(0, Number(document.getElementById('mov-fajos').value) || 0);
-          const pf = Math.max(1, Number(document.getElementById('mov-pzfajo').value) || 50);
-          const s = Math.max(0, Number(document.getElementById('mov-sueltas').value) || 0);
-          document.getElementById('mov-total-preview').textContent = formatNum(f * pf + s) + ' pzs';
+        function openFichaModal(m, correoEnviado) {
+          const filasProd = [
+            ['Periódicos', Number(m.periodicos) || 0],
+            ['Playeras', Number(m.playeras) || 0],
+            ['Gorras', Number(m.gorras) || 0],
+            ['Chalecos', Number(m.chalecos) || 0],
+            ['Tabletas', Number(m.tabletas) || 0],
+          ].filter(x => x[1] > 0);
+
+          const filasHtml = filasProd.map(x => `
+            <tr class="border-b border-slate-200">
+              <td class="py-2 px-3 text-sm font-semibold text-slate-900">${esc(x[0])}</td>
+              <td class="py-2 px-3 text-right font-mono text-sm font-semibold tabular-nums text-slate-900">${formatNum(x[1])}</td>
+            </tr>
+          `).join('');
+
+          document.getElementById('ficha-printable-content').innerHTML = `
+            <div class="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Comprobante de Control · Oficina</p>
+                <h3 class="text-xl font-bold text-slate-900 mt-0.5">FICHA DE ${esc((m.tipo || 'MOVIMIENTO').toUpperCase())}</h3>
+                <p class="text-xs text-slate-600 mt-1">Responsable de resguardo: <strong>Kim Zepeda</strong></p>
+              </div>
+              <div class="text-right">
+                <span class="inline-block font-mono text-sm font-bold px-2.5 py-1 bg-slate-100 border border-slate-300 rounded">
+                  ${esc(m.folio || m.id || 'FOL-001')}
+                </span>
+                <p class="text-xs text-slate-500 mt-1">Fecha: ${esc(formatDate(m.fecha))}</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div>
+                <span class="text-xs text-slate-500 block">Persona que recibe / entrega</span>
+                <span class="font-semibold text-slate-900">${esc(m.persona || '—')}</span>
+              </div>
+              <div>
+                <span class="text-xs text-slate-500 block">Teléfono o área</span>
+                <span class="font-medium text-slate-800">${esc(m.telefonoArea || '—')}</span>
+              </div>
+            </div>
+
+            <div class="border border-slate-300 rounded-lg overflow-hidden">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 border-b border-slate-300 text-xs font-bold text-slate-700">
+                    <th class="py-2 px-3">Producto</th>
+                    <th class="py-2 px-3 text-right">Cantidad</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filasHtml}
+                  <tr class="bg-slate-50 font-bold text-slate-900">
+                    <td class="py-2.5 px-3 text-sm">TOTAL DE UNIDADES</td>
+                    <td class="py-2.5 px-3 text-right font-mono text-sm tabular-nums">${formatNum(m.total)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            ${m.notas ? `<p class="text-xs text-slate-600"><strong>Observaciones:</strong> ${esc(m.notas)}</p>` : ''}
+
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Recibí de conformidad los artículos señalados en esta ficha bajo mi resguardo y/o distribución.
+            </p>
+
+            <div class="grid grid-cols-2 gap-8 pt-10 text-center text-xs">
+              <div class="border-t border-slate-900 pt-2">
+                <p class="font-bold text-slate-900">Kim Zepeda</p>
+                <p class="text-slate-500">Entrega (Oficina)</p>
+              </div>
+              <div class="border-t border-slate-900 pt-2">
+                <p class="font-bold text-slate-900">${esc(m.persona || 'Quien recibe')}</p>
+                <p class="text-slate-500">Firma de conformidad</p>
+              </div>
+            </div>
+          `;
+
+          const mailEl = document.getElementById('ficha-mail-status');
+          if (correoEnviado === true) {
+            mailEl.textContent = 'Respaldo enviado a tu correo electrónico.';
+            mailEl.className = 'text-xs font-semibold text-emerald-700';
+          } else if (correoEnviado === false) {
+            mailEl.textContent = 'Ficha lista para imprimir (revisa permisos de correo en Apps Script si no llegó).';
+            mailEl.className = 'text-xs font-medium text-amber-700';
+          } else {
+            mailEl.textContent = 'Ficha lista para imprimir.';
+            mailEl.className = 'text-xs font-medium text-slate-600';
+          }
+
+          document.getElementById('print-ficha-overlay').classList.remove('hidden');
         }
 
         function renderEntregas() {
@@ -914,125 +1077,58 @@
             if (!q) return true;
             return (
               String(m.persona || '').toLowerCase().includes(q) ||
+              String(m.folio || m.id || '').toLowerCase().includes(q) ||
               String(m.telefonoArea || '').toLowerCase().includes(q) ||
-              String(m.origen || '').toLowerCase().includes(q) ||
-              String(m.firmaId || '').toLowerCase().includes(q) ||
-              String(m.notas || '').toLowerCase().includes(q)
+              resumenProductosMov(m).toLowerCase().includes(q)
             );
           });
 
           if (!filtered.length) {
             container.innerHTML = `
-              <div class="p-8 sm:p-10 text-center space-y-2">
-                <p class="text-sm font-semibold text-slate-900">Sin entregas en esta vista</p>
-                <p class="text-xs text-slate-500">Al guardar una entrega con firma táctil aparecerá aquí con su firma visible.</p>
-                <button type="button" id="btn-go-register" class="mt-2 min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] rounded-lg">
-                  Registrar entrega
-                </button>
+              <div class="p-8 text-center space-y-2">
+                <p class="text-sm font-semibold text-slate-900">Aún no hay movimientos registrados</p>
+                <p class="text-xs text-slate-500">Registra una entrega o recepción en la primera pestaña para generar tu ficha.</p>
               </div>
             `;
-            const goBtn = document.getElementById('btn-go-register');
-            if (goBtn) goBtn.onclick = () => setTab('registrar');
             return;
           }
 
-          const desktopRows = filtered.map(m => {
+          container.innerHTML = filtered.map(m => {
             const hasSig = isValidSig(m.firmaBase64);
-            const origenText = m.tipo === 'Traspaso de Bodega a Oficina' ? 'Bodega → Oficina' : m.origen;
             return `
-              <tr class="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70">
-                <td class="px-4 py-3 align-middle">
-                  <div class="text-sm font-semibold text-slate-900">${esc(m.persona || 'Sin nombre')}</div>
-                  ${m.telefonoArea ? `<div class="text-xs text-slate-500">${esc(m.telefonoArea)}</div>` : ''}
-                </td>
-                <td class="px-4 py-3 align-middle text-xs">
-                  <div class="font-semibold text-slate-800">${esc(m.tipo)}</div>
-                  <div class="text-slate-500">${esc(origenText)}</div>
-                </td>
-                <td class="px-4 py-3 align-middle text-right font-mono tabular-nums">
-                  <div class="text-sm font-semibold text-slate-900">${formatNum(m.total)}</div>
-                  <div class="text-[11px] text-slate-500">${formatNum(m.fajos)} f · ${formatNum(m.sueltas)} s</div>
-                </td>
-                <td class="px-4 py-3 align-middle text-xs font-mono tabular-nums text-slate-600 whitespace-nowrap">
-                  ${esc(formatDate(m.fecha))}
-                </td>
-                <td class="px-4 py-3 align-middle text-right">
-                  ${hasSig ? `
-                    <button type="button" class="btn-zoom-sig inline-flex flex-col items-end gap-0.5 group" data-id="${esc(m.id)}">
-                      <img src="${m.firmaBase64}" alt="Firma de ${esc(m.persona)}" class="h-10 w-[104px] object-contain bg-white border border-slate-200 rounded p-0.5 group-hover:border-[#1D4ED8]" />
-                      ${m.firmaId ? `<span class="text-[10px] font-mono text-slate-500">${esc(m.firmaId)}</span>` : ''}
-                    </button>
-                  ` : '<span class="text-xs text-slate-400">Sin firma</span>'}
-                </td>
-              </tr>
-            `;
-          }).join('');
-
-          const mobileCards = filtered.map(m => {
-            const hasSig = isValidSig(m.firmaBase64);
-            const origenText = m.tipo === 'Traspaso de Bodega a Oficina' ? 'Bodega → Oficina' : m.origen;
-            return `
-              <div class="p-4 border-b border-slate-100 last:border-b-0 space-y-2.5">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <p class="text-sm font-semibold text-slate-900">${esc(m.persona || 'Sin nombre')}</p>
-                    <p class="text-xs text-slate-500">${esc(m.telefonoArea || m.tipo)}</p>
+              <div class="p-4 border-b border-slate-100 last:border-b-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-xs font-bold px-2 py-0.5 bg-slate-100 text-slate-800 rounded">${esc(m.folio || m.id || 'MOV')}</span>
+                    <span class="text-xs font-semibold text-slate-600">${esc(m.tipo)}</span>
+                    <span class="text-xs text-slate-400">· ${esc(formatDate(m.fecha))}</span>
                   </div>
-                  <div class="text-right font-mono tabular-nums">
-                    <p class="text-base font-semibold text-slate-900">${formatNum(m.total)} pzs</p>
-                    <p class="text-[11px] text-slate-500">${formatNum(m.fajos)} f · ${formatNum(m.sueltas)} s</p>
-                  </div>
+                  <p class="text-sm font-bold text-slate-900">${esc(m.persona || 'Sin nombre')} ${m.telefonoArea ? `<span class="font-normal text-xs text-slate-500">(${esc(m.telefonoArea)})</span>` : ''}</p>
+                  <p class="text-xs font-mono text-slate-700">${esc(resumenProductosMov(m))} · <strong>Total: ${formatNum(m.total)}</strong></p>
                 </div>
-                <div class="flex items-center justify-between gap-3 pt-1">
-                  <div class="text-xs text-slate-500">
-                    <p>${esc(origenText)} · ${esc(formatDate(m.fecha))}</p>
-                    ${m.firmaId ? `<p class="font-mono text-[11px] text-slate-400">${esc(m.firmaId)}</p>` : ''}
-                  </div>
-                  ${hasSig ? `
-                    <button type="button" class="btn-zoom-sig shrink-0" data-id="${esc(m.id)}">
-                      <img src="${m.firmaBase64}" alt="Firma de ${esc(m.persona)}" class="h-12 w-[124px] object-contain bg-white border border-slate-200 rounded p-0.5" />
-                    </button>
-                  ` : '<span class="text-xs text-slate-400">Sin firma</span>'}
+
+                <div class="flex items-center gap-3 shrink-0">
+                  ${hasSig ? `<img src="${m.firmaBase64}" alt="Firma" class="h-10 w-24 object-contain bg-white border border-slate-200 rounded p-0.5" />` : ''}
+                  <button type="button" data-ficha-id="${esc(m.id || m.folio)}"
+                    class="btn-ver-ficha min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap">
+                    Ver / Imprimir Ficha
+                  </button>
                 </div>
               </div>
             `;
           }).join('');
 
-          container.innerHTML = `
-            <div class="hidden md:block overflow-x-auto">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th class="px-4 py-3">Quién recibió</th>
-                    <th class="px-4 py-3">Tipo y origen</th>
-                    <th class="px-4 py-3 text-right">Periódicos</th>
-                    <th class="px-4 py-3">Fecha</th>
-                    <th class="px-4 py-3 text-right">Firma</th>
-                  </tr>
-                </thead>
-                <tbody>${desktopRows}</tbody>
-              </table>
-            </div>
-            <div class="md:hidden">${mobileCards}</div>
-          `;
-
-          container.querySelectorAll('.btn-zoom-sig').forEach(btn => {
+          container.querySelectorAll('.btn-ver-ficha').forEach(btn => {
             btn.addEventListener('click', () => {
-              const m = state.movements.find(x => x.id === btn.dataset.id);
-              if (m && isValidSig(m.firmaBase64)) {
-                document.getElementById('sig-modal-title').textContent = m.persona + ' · ' + formatNum(m.total) + ' periódicos';
-                document.getElementById('sig-modal-sub').textContent =
-                  (m.firmaId ? m.firmaId + ' · ' : '') + m.origen + ' · ' + formatDate(m.fecha);
-                document.getElementById('sig-modal-img').src = m.firmaBase64;
-                document.getElementById('sig-modal').classList.remove('hidden');
-              }
+              const found = state.movements.find(x => (x.id || x.folio) === btn.dataset.fichaId);
+              if (found) openFichaModal(found, null);
             });
           });
         }
 
         function renderAll() {
           renderTablero();
-          renderPallets();
+          renderConteoInicial();
           refreshMovementUI();
           renderEntregas();
         }
@@ -1043,66 +1139,6 @@
 
         document.getElementById('btn-clear-conteo-sig').addEventListener('click', () => conteoPad.clear());
         document.getElementById('btn-clear-mov-sig').addEventListener('click', () => movPad.clear());
-
-        document.getElementById('conteo-form').addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const responsable = document.getElementById('conteo-responsable').value.trim();
-          if (!responsable) {
-            showToast('Escribe el nombre del responsable o enlace.', 'error');
-            return;
-          }
-          if (conteoPad.isEmpty()) {
-            showToast('Firma en el recuadro táctil para validar el Conteo Inicial.', 'error');
-            return;
-          }
-
-          const firmaBase64 = conteoPad.exportPng();
-          const firmaId = shortSigId('CNT');
-          const ahora = new Date().toISOString();
-
-          const updatedPallets = state.pallets.map(p => {
-            const card = document.querySelector('[data-pallet-card="' + p.id + '"]');
-            const fajos = Math.max(0, Number(card.querySelector('[data-field="fajos"]').value) || 0);
-            const pf = Math.max(1, Number(card.querySelector('[data-field="piezasPorFajo"]').value) || 50);
-            const sueltas = Math.max(0, Number(card.querySelector('[data-field="sueltas"]').value) || 0);
-            return {
-              ...p,
-              fajos,
-              piezasPorFajo: pf,
-              sueltas,
-              total: fajos * pf + sueltas,
-              responsable,
-              firmaId,
-              firmaBase64,
-              ultimaActualizacion: ahora,
-            };
-          });
-
-          const btn = document.getElementById('btn-save-conteo');
-          btn.disabled = true;
-          btn.textContent = 'Guardando...';
-          try {
-            const resp = await postScript({
-              action: 'saveConteoInicial',
-              pallets: updatedPallets,
-              responsable,
-              firmaBase64,
-              firmaId,
-              fecha: ahora,
-            });
-            if (resp.tablero) state.remoteTablero = resp.tablero;
-            showToast('Conteo Inicial y firma guardados en Google Sheets (' + firmaId + ').', 'success');
-            state.pallets = updatedPallets;
-            persistLocal();
-            conteoPad.clear();
-            renderAll();
-          } catch (err) {
-            showToast('Error al guardar: ' + err.message, 'error');
-          } finally {
-            btn.disabled = false;
-            btn.textContent = 'Guardar Conteo Inicial';
-          }
-        });
 
         document.querySelectorAll('.mov-type-btn').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -1116,28 +1152,82 @@
           });
         });
 
-        document.getElementById('mov-origen').addEventListener('change', refreshMovementUI);
-        ['mov-fajos', 'mov-pzfajo', 'mov-sueltas'].forEach(id => {
-          document.getElementById(id).addEventListener('input', updateMovTotal);
+        document.querySelectorAll('.prod-qty-input').forEach(inp => inp.addEventListener('input', updateMovTotal));
+
+        document.getElementById('conteo-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const responsable = document.getElementById('conteo-responsable').value.trim() || 'Kim Zepeda';
+          if (conteoPad.isEmpty()) {
+            showToast('Firma en el recuadro táctil para validar el Conteo Inicial.', 'error');
+            return;
+          }
+
+          const firmaBase64 = conteoPad.exportPng();
+          const firmaId = shortSigId('CNT');
+          const ahora = new Date().toISOString();
+
+          const updatedItems = PRODUCTOS_META.map((meta, idx) => {
+            const card = document.querySelector('[data-conteo-card="' + meta.key + '"]');
+            const paquetes = Math.max(0, Number(card.querySelector('[data-cfield="paquetes"]').value) || 0);
+            const piezasPorPaquete = Math.max(1, Number(card.querySelector('[data-cfield="pzp"]').value) || meta.pzpDefault);
+            const sueltas = Math.max(0, Number(card.querySelector('[data-cfield="sueltas"]').value) || 0);
+            return {
+              producto: meta.nombre,
+              responsable,
+              fecha: ahora,
+              paquetes,
+              piezasPorPaquete,
+              sueltas,
+              total: paquetes * piezasPorPaquete + sueltas,
+              firmaId,
+              firmaBase64,
+            };
+          });
+
+          const btn = document.getElementById('btn-save-conteo');
+          btn.disabled = true;
+          btn.textContent = 'Guardando...';
+          try {
+            const resp = await postScript({
+              action: 'saveConteoInicial',
+              items: updatedItems,
+              responsable,
+              firmaBase64,
+              firmaId,
+              fecha: ahora,
+            });
+            state.conteoInicial = updatedItems;
+            if (Array.isArray(resp.tablero)) state.tablero = resp.tablero;
+            persistLocal();
+            conteoPad.clear();
+            renderAll();
+            showToast('Conteo inicial guardado en Google Sheets.', 'success');
+          } catch (err) {
+            showToast('Error al guardar: ' + err.message, 'error');
+          } finally {
+            btn.disabled = false;
+            btn.textContent = 'Guardar Conteo Inicial';
+          }
         });
 
         document.getElementById('movement-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const persona = document.getElementById('mov-persona').value.trim();
           const telefonoArea = document.getElementById('mov-telefono').value.trim();
-          const origen = state.movType === 'Traspaso de Bodega a Oficina' ? 'Bodega' : document.getElementById('mov-origen').value;
-          const fajos = Math.max(0, Number(document.getElementById('mov-fajos').value) || 0);
-          const pf = Math.max(1, Number(document.getElementById('mov-pzfajo').value) || 50);
-          const sueltas = Math.max(0, Number(document.getElementById('mov-sueltas').value) || 0);
-          const total = fajos * pf + sueltas;
+          const periodicos = Math.max(0, Number(document.getElementById('prod-periodicos').value) || 0);
+          const playeras = Math.max(0, Number(document.getElementById('prod-playeras').value) || 0);
+          const gorras = Math.max(0, Number(document.getElementById('prod-gorras').value) || 0);
+          const chalecos = Math.max(0, Number(document.getElementById('prod-chalecos').value) || 0);
+          const tabletas = Math.max(0, Number(document.getElementById('prod-tabletas').value) || 0);
+          const total = periodicos + playeras + gorras + chalecos + tabletas;
           const notas = document.getElementById('mov-notas').value.trim();
 
           if (!persona) {
-            showToast('Escribe el nombre de la persona o destino.', 'error');
+            showToast('Escribe el nombre de la persona.', 'error');
             return;
           }
           if (total <= 0) {
-            showToast('Ingresa al menos 1 periódico en fajos o sueltas.', 'error');
+            showToast('Captura al menos 1 unidad en alguno de los 5 productos.', 'error');
             return;
           }
           if (state.movType === 'Entrega a persona' && movPad.isEmpty()) {
@@ -1149,19 +1239,20 @@
           const firmaId = firmaBase64 ? shortSigId('FRM') : '';
           const newMov = {
             id: 'MOV-' + Date.now(),
+            folio: '',
             fecha: new Date().toISOString(),
             tipo: state.movType,
-            origen,
             persona,
             telefonoArea,
-            fajos,
-            piezasPorFajo: pf,
-            sueltas,
+            periodicos,
+            playeras,
+            gorras,
+            chalecos,
+            tabletas,
             total,
             firmaBase64,
             firmaId,
             notas,
-            sincronizado: false,
           };
 
           const btn = document.getElementById('btn-submit-mov');
@@ -1169,24 +1260,28 @@
           btn.textContent = 'Guardando...';
           try {
             const resp = await postScript({ action: 'saveMovimiento', movimiento: newMov });
-            if (resp.tablero) state.remoteTablero = resp.tablero;
-            newMov.sincronizado = true;
-            showToast('Movimiento y firma guardados en Google Sheets' + (firmaId ? ' (' + firmaId + ')' : '') + '.', 'success');
+            if (resp.folio) {
+              newMov.folio = resp.folio;
+              newMov.id = resp.folio;
+            }
+            if (Array.isArray(resp.tablero)) state.tablero = resp.tablero;
             state.movements.unshift(newMov);
             persistLocal();
 
             document.getElementById('mov-persona').value = '';
             document.getElementById('mov-telefono').value = '';
-            document.getElementById('mov-fajos').value = '0';
-            document.getElementById('mov-sueltas').value = '0';
+            document.querySelectorAll('.prod-qty-input').forEach(inp => { inp.value = '0'; });
             document.getElementById('mov-notas').value = '';
             movPad.clear();
             renderAll();
+
+            showToast('Movimiento guardado y respaldo enviado a tu correo.', 'success');
+            openFichaModal(newMov, resp.correoEnviado);
           } catch (err) {
             showToast('Error al guardar: ' + err.message, 'error');
           } finally {
             btn.disabled = false;
-            btn.textContent = 'Guardar movimiento';
+            btn.textContent = 'Guardar y generar ficha';
           }
         });
 
@@ -1207,34 +1302,26 @@
           renderEntregas();
         });
 
+        document.getElementById('btn-print-ficha').addEventListener('click', () => window.print());
+        document.getElementById('btn-close-ficha').addEventListener('click', () => {
+          document.getElementById('print-ficha-overlay').classList.add('hidden');
+        });
+
         document.getElementById('btn-open-config').addEventListener('click', () => {
-          document.getElementById('cfg-script-url').value = getActiveScriptUrl();
-          document.getElementById('cfg-pzfajo').value = state.config.piezasPorFajoDefault || 50;
+          document.getElementById('cfg-script-url').value = getScriptUrl();
           document.getElementById('config-modal').classList.remove('hidden');
         });
         document.getElementById('btn-close-config').addEventListener('click', () => document.getElementById('config-modal').classList.add('hidden'));
-        document.getElementById('config-modal').addEventListener('click', (e) => {
-          if (e.target.id === 'config-modal') document.getElementById('config-modal').classList.add('hidden');
-        });
-        document.getElementById('btn-close-sig-modal').addEventListener('click', () => document.getElementById('sig-modal').classList.add('hidden'));
-        document.getElementById('sig-modal').addEventListener('click', (e) => {
-          if (e.target.id === 'sig-modal') document.getElementById('sig-modal').classList.add('hidden');
-        });
         document.getElementById('btn-sync-now').addEventListener('click', () => syncFromSheets(false));
 
         document.getElementById('config-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           state.config.scriptUrl = document.getElementById('cfg-script-url').value.trim() || DEFAULT_SCRIPT_URL;
-          state.config.piezasPorFajoDefault = Math.max(1, Number(document.getElementById('cfg-pzfajo').value) || 50);
-          document.getElementById('mov-pzfajo').value = String(state.config.piezasPorFajoDefault);
-          state.remoteTablero = null;
           persistLocal();
           document.getElementById('config-modal').classList.add('hidden');
-          renderAll();
           await syncFromSheets(false);
         });
 
-        document.getElementById('mov-pzfajo').value = String(state.config.piezasPorFajoDefault || 50);
         setTab('registrar');
         renderAll();
         syncFromSheets(true);
