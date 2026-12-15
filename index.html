@@ -75,9 +75,9 @@
           <button
             id="btn-open-config"
             type="button"
-            class="min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            class="min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
-            Conectar Sheets
+            Ajustes
           </button>
         </div>
       </div>
@@ -94,11 +94,11 @@
             </h1>
           </div>
           <div class="flex items-center gap-3 text-xs text-slate-600">
-            <span id="sync-status-text">Guardado local · Sin Google Drive</span>
+            <span id="sync-status-text">Conectado a Google Sheets · Sin Google Drive</span>
             <button
               id="btn-sync-now"
               type="button"
-              class="hidden min-h-[36px] px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              class="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               Actualizar Sheets
             </button>
@@ -298,7 +298,7 @@
                   <input
                     id="mov-telefono"
                     type="text"
-                    placeholder="Ej. 55 1234 5678 · Ruta Sur"
+                    placeholder="Ej. 662 123 4567 · Ruta Sur"
                     class="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900"
                   />
                 </div>
@@ -419,14 +419,14 @@
       <button type="button" data-tab-mobile="entregas" class="mobile-tab-btn min-h-[44px] flex items-center justify-center">Recibidos</button>
     </nav>
 
-    <!-- Modal Configurar URL Apps Script -->
+    <!-- Modal Ajustes (con URL ya precargada) -->
     <div id="config-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-5 sm:p-6 space-y-5">
         <div class="flex items-start justify-between gap-4">
           <div>
-            <h3 class="text-lg font-bold text-slate-900">Conectar Google Sheets</h3>
+            <h3 class="text-lg font-bold text-slate-900">Ajustes de Conexión</h3>
             <p class="text-xs text-slate-600 mt-0.5">
-              Pega la URL de implementación (/exec) de Google Apps Script. Se guarda en este dispositivo.
+              La URL de tu Google Sheets ya viene integrada por defecto en el sistema.
             </p>
           </div>
           <button id="btn-close-config" type="button" class="min-h-[40px] px-2 text-xs font-semibold text-slate-500 hover:text-slate-900">
@@ -442,7 +442,6 @@
             <input
               id="cfg-script-url"
               type="url"
-              placeholder="https://script.google.com/macros/s/AKfycb.../exec"
               class="w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900"
             />
           </div>
@@ -491,9 +490,12 @@
 
     <script>
       (function () {
-        const STORAGE_PALLETS = 'cp_sig_pallets_v2';
-        const STORAGE_MOVS = 'cp_sig_movs_v2';
-        const STORAGE_CONFIG = 'cp_sig_config_v2';
+        // URL FIJA DE TU GOOGLE APPS SCRIPT (/exec)
+        const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzN8sG9Ow0PmHgcJtzYBwncgalxAfQFiC3NqZ0p1nsRiHrqPU7eFM3fxryqiQNNhJdr/exec';
+
+        const STORAGE_PALLETS = 'cp_sig_pallets_v3';
+        const STORAGE_MOVS = 'cp_sig_movs_v3';
+        const STORAGE_CONFIG = 'cp_sig_config_v3';
 
         const INITIAL_PALLETS = [
           { id: 'P1', nombre: 'Pallet 1', ubicacion: 'Oficina', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
@@ -503,12 +505,17 @@
           { id: 'P5', nombre: 'Pallet 5', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
         ];
 
+        const savedConfig = loadJson(STORAGE_CONFIG, { scriptUrl: DEFAULT_SCRIPT_URL, piezasPorFajoDefault: 50 });
+        if (!savedConfig.scriptUrl) {
+          savedConfig.scriptUrl = DEFAULT_SCRIPT_URL;
+        }
+
         let state = {
           activeTab: 'registrar',
           pallets: loadJson(STORAGE_PALLETS, INITIAL_PALLETS),
           movements: loadJson(STORAGE_MOVS, []),
           remoteTablero: null,
-          config: loadJson(STORAGE_CONFIG, { scriptUrl: '', piezasPorFajoDefault: 50 }),
+          config: savedConfig,
           movType: 'Entrega a persona',
           filterType: 'Entrega a persona',
           searchQuery: '',
@@ -569,7 +576,7 @@
             (type === 'error' ? 'bg-red-700 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-700 text-white');
           el.classList.remove('hidden');
           clearTimeout(toastTimer);
-          toastTimer = setTimeout(() => el.classList.add('hidden'), 4000);
+          toastTimer = setTimeout(() => el.classList.add('hidden'), 4500);
         }
 
         function createSignaturePad(canvasId, bytesLabelId) {
@@ -706,8 +713,13 @@
           };
         }
 
+        function getActiveScriptUrl() {
+          return (state.config.scriptUrl || DEFAULT_SCRIPT_URL).trim();
+        }
+
         async function postScript(payload) {
-          const res = await fetch(state.config.scriptUrl.trim(), {
+          const url = getActiveScriptUrl();
+          const res = await fetch(url, {
             method: 'POST',
             redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -720,13 +732,14 @@
         }
 
         async function syncFromSheets(silent) {
-          if (!state.config.scriptUrl) return;
+          const url = getActiveScriptUrl();
+          if (!url) return;
           const btn = document.getElementById('btn-sync-now');
           btn.textContent = 'Sincronizando...';
           btn.disabled = true;
           try {
-            const sep = state.config.scriptUrl.includes('?') ? '&' : '?';
-            const res = await fetch(state.config.scriptUrl.trim() + sep + 'action=getData&_t=' + Date.now(), { redirect: 'follow' });
+            const sep = url.includes('?') ? '&' : '?';
+            const res = await fetch(url + sep + 'action=getData&_t=' + Date.now(), { redirect: 'follow' });
             const data = await res.json();
             if (!data.ok) throw new Error(data.error || 'No se pudo leer Google Sheets');
             if (Array.isArray(data.conteoInicial) && data.conteoInicial.length) state.pallets = data.conteoInicial;
@@ -778,15 +791,7 @@
           document.getElementById('kpi-bodega-piezas').textContent = formatNum(t.bodega.piezas);
           document.getElementById('kpi-bodega-fajos').textContent = formatNum(t.bodega.fajos) + ' fajos · ' + formatNum(t.bodega.sueltas) + ' sueltas';
 
-          const statusEl = document.getElementById('sync-status-text');
-          const syncBtn = document.getElementById('btn-sync-now');
-          if (state.config.scriptUrl) {
-            statusEl.textContent = 'Conectado a Google Sheets · Sin Google Drive';
-            syncBtn.classList.remove('hidden');
-          } else {
-            statusEl.textContent = 'Guardado local · Pega tu URL de Apps Script';
-            syncBtn.classList.add('hidden');
-          }
+          document.getElementById('sync-status-text').textContent = 'Conectado a Google Sheets · Sin Google Drive';
         }
 
         function renderPallets() {
@@ -1078,21 +1083,16 @@
           btn.disabled = true;
           btn.textContent = 'Guardando...';
           try {
-            if (state.config.scriptUrl) {
-              const resp = await postScript({
-                action: 'saveConteoInicial',
-                pallets: updatedPallets,
-                responsable,
-                firmaBase64,
-                firmaId,
-                fecha: ahora,
-              });
-              if (resp.tablero) state.remoteTablero = resp.tablero;
-              showToast('Conteo Inicial y firma guardados en Google Sheets (' + firmaId + ').', 'success');
-            } else {
-              state.remoteTablero = null;
-              showToast('Conteo Inicial guardado localmente (' + firmaId + ').', 'success');
-            }
+            const resp = await postScript({
+              action: 'saveConteoInicial',
+              pallets: updatedPallets,
+              responsable,
+              firmaBase64,
+              firmaId,
+              fecha: ahora,
+            });
+            if (resp.tablero) state.remoteTablero = resp.tablero;
+            showToast('Conteo Inicial y firma guardados en Google Sheets (' + firmaId + ').', 'success');
             state.pallets = updatedPallets;
             persistLocal();
             conteoPad.clear();
@@ -1125,132 +1125,4 @@
         document.getElementById('movement-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const persona = document.getElementById('mov-persona').value.trim();
-          const telefonoArea = document.getElementById('mov-telefono').value.trim();
-          const origen = state.movType === 'Traspaso de Bodega a Oficina' ? 'Bodega' : document.getElementById('mov-origen').value;
-          const fajos = Math.max(0, Number(document.getElementById('mov-fajos').value) || 0);
-          const pf = Math.max(1, Number(document.getElementById('mov-pzfajo').value) || 50);
-          const sueltas = Math.max(0, Number(document.getElementById('mov-sueltas').value) || 0);
-          const total = fajos * pf + sueltas;
-          const notas = document.getElementById('mov-notas').value.trim();
-
-          if (!persona) {
-            showToast('Escribe el nombre de la persona o destino.', 'error');
-            return;
-          }
-          if (total <= 0) {
-            showToast('Ingresa al menos 1 periódico en fajos o sueltas.', 'error');
-            return;
-          }
-          if (state.movType === 'Entrega a persona' && movPad.isEmpty()) {
-            showToast('Pide la firma táctil con el dedo antes de guardar la entrega.', 'error');
-            return;
-          }
-
-          const firmaBase64 = movPad.exportPng();
-          const firmaId = firmaBase64 ? shortSigId('FRM') : '';
-          const newMov = {
-            id: 'MOV-' + Date.now(),
-            fecha: new Date().toISOString(),
-            tipo: state.movType,
-            origen,
-            persona,
-            telefonoArea,
-            fajos,
-            piezasPorFajo: pf,
-            sueltas,
-            total,
-            firmaBase64,
-            firmaId,
-            notas,
-            sincronizado: false,
-          };
-
-          const btn = document.getElementById('btn-submit-mov');
-          btn.disabled = true;
-          btn.textContent = 'Guardando...';
-          try {
-            if (state.config.scriptUrl) {
-              const resp = await postScript({ action: 'saveMovimiento', movimiento: newMov });
-              if (resp.tablero) state.remoteTablero = resp.tablero;
-              newMov.sincronizado = true;
-              showToast('Movimiento y firma guardados en Google Sheets' + (firmaId ? ' (' + firmaId + ')' : '') + '.', 'success');
-            } else {
-              state.remoteTablero = null;
-              showToast('Movimiento guardado localmente en este dispositivo.', 'success');
-            }
-            state.movements.unshift(newMov);
-            persistLocal();
-
-            document.getElementById('mov-persona').value = '';
-            document.getElementById('mov-telefono').value = '';
-            document.getElementById('mov-fajos').value = '0';
-            document.getElementById('mov-sueltas').value = '0';
-            document.getElementById('mov-notas').value = '';
-            movPad.clear();
-            renderAll();
-          } catch (err) {
-            showToast('Error al guardar: ' + err.message, 'error');
-          } finally {
-            btn.disabled = false;
-            btn.textContent = 'Guardar movimiento';
-          }
-        });
-
-        document.querySelectorAll('.filter-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.filterType = btn.dataset.filter;
-            document.querySelectorAll('.filter-btn').forEach(b => {
-              const active = b.dataset.filter === state.filterType;
-              b.className = 'filter-btn min-h-[34px] px-3 py-1 text-xs rounded-md whitespace-nowrap ' +
-                (active ? 'font-semibold bg-white text-slate-900 shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900');
-            });
-            renderEntregas();
-          });
-        });
-
-        document.getElementById('search-entregas').addEventListener('input', (e) => {
-          state.searchQuery = e.target.value;
-          renderEntregas();
-        });
-
-        document.getElementById('btn-open-config').addEventListener('click', () => {
-          document.getElementById('cfg-script-url').value = state.config.scriptUrl || '';
-          document.getElementById('cfg-pzfajo').value = state.config.piezasPorFajoDefault || 50;
-          document.getElementById('config-modal').classList.remove('hidden');
-        });
-        document.getElementById('btn-close-config').addEventListener('click', () => document.getElementById('config-modal').classList.add('hidden'));
-        document.getElementById('config-modal').addEventListener('click', (e) => {
-          if (e.target.id === 'config-modal') document.getElementById('config-modal').classList.add('hidden');
-        });
-        document.getElementById('btn-close-sig-modal').addEventListener('click', () => document.getElementById('sig-modal').classList.add('hidden'));
-        document.getElementById('sig-modal').addEventListener('click', (e) => {
-          if (e.target.id === 'sig-modal') document.getElementById('sig-modal').classList.add('hidden');
-        });
-        document.getElementById('btn-sync-now').addEventListener('click', () => syncFromSheets(false));
-
-        document.getElementById('config-form').addEventListener('submit', async (e) => {
-          e.preventDefault();
-          state.config.scriptUrl = document.getElementById('cfg-script-url').value.trim();
-          state.config.piezasPorFajoDefault = Math.max(1, Number(document.getElementById('cfg-pzfajo').value) || 50);
-          document.getElementById('mov-pzfajo').value = String(state.config.piezasPorFajoDefault);
-          state.remoteTablero = null;
-          persistLocal();
-          document.getElementById('config-modal').classList.add('hidden');
-          renderAll();
-          if (state.config.scriptUrl) {
-            await syncFromSheets(false);
-          } else {
-            showToast('Configuración guardada localmente.', 'success');
-          }
-        });
-
-        document.getElementById('mov-pzfajo').value = String(state.config.piezasPorFajoDefault || 50);
-        setTab('registrar');
-        renderAll();
-        if (state.config.scriptUrl) {
-          syncFromSheets(true);
-        }
-      })();
-    </script>
-  </body>
-</html>
+          const telefonoArea = document.getElementById('mov-telefono').value.trim
