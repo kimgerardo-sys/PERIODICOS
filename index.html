@@ -490,7 +490,6 @@
 
     <script>
       (function () {
-        // URL FIJA DE TU GOOGLE APPS SCRIPT (/exec)
         const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzN8sG9Ow0PmHgcJtzYBwncgalxAfQFiC3NqZ0p1nsRiHrqPU7eFM3fxryqiQNNhJdr/exec';
 
         const STORAGE_PALLETS = 'cp_sig_pallets_v3';
@@ -504,6 +503,15 @@
           { id: 'P4', nombre: 'Pallet 4', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
           { id: 'P5', nombre: 'Pallet 5', ubicacion: 'Bodega', fajos: 0, piezasPorFajo: 50, sueltas: 0, total: 0, responsable: '', firmaId: '', firmaBase64: '', ultimaActualizacion: '' },
         ];
+
+        function loadJson(key, fallback) {
+          try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(fallback));
+          } catch (_) {
+            return JSON.parse(JSON.stringify(fallback));
+          }
+        }
 
         const savedConfig = loadJson(STORAGE_CONFIG, { scriptUrl: DEFAULT_SCRIPT_URL, piezasPorFajoDefault: 50 });
         if (!savedConfig.scriptUrl) {
@@ -520,15 +528,6 @@
           filterType: 'Entrega a persona',
           searchQuery: '',
         };
-
-        function loadJson(key, fallback) {
-          try {
-            const raw = localStorage.getItem(key);
-            return raw ? JSON.parse(raw) : structuredClone(fallback);
-          } catch (_) {
-            return structuredClone(fallback);
-          }
-        }
 
         function persistLocal() {
           try {
@@ -1125,4 +1124,121 @@
         document.getElementById('movement-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const persona = document.getElementById('mov-persona').value.trim();
-          const telefonoArea = document.getElementById('mov-telefono').value.trim
+          const telefonoArea = document.getElementById('mov-telefono').value.trim();
+          const origen = state.movType === 'Traspaso de Bodega a Oficina' ? 'Bodega' : document.getElementById('mov-origen').value;
+          const fajos = Math.max(0, Number(document.getElementById('mov-fajos').value) || 0);
+          const pf = Math.max(1, Number(document.getElementById('mov-pzfajo').value) || 50);
+          const sueltas = Math.max(0, Number(document.getElementById('mov-sueltas').value) || 0);
+          const total = fajos * pf + sueltas;
+          const notas = document.getElementById('mov-notas').value.trim();
+
+          if (!persona) {
+            showToast('Escribe el nombre de la persona o destino.', 'error');
+            return;
+          }
+          if (total <= 0) {
+            showToast('Ingresa al menos 1 periódico en fajos o sueltas.', 'error');
+            return;
+          }
+          if (state.movType === 'Entrega a persona' && movPad.isEmpty()) {
+            showToast('Pide la firma táctil con el dedo antes de guardar la entrega.', 'error');
+            return;
+          }
+
+          const firmaBase64 = movPad.exportPng();
+          const firmaId = firmaBase64 ? shortSigId('FRM') : '';
+          const newMov = {
+            id: 'MOV-' + Date.now(),
+            fecha: new Date().toISOString(),
+            tipo: state.movType,
+            origen,
+            persona,
+            telefonoArea,
+            fajos,
+            piezasPorFajo: pf,
+            sueltas,
+            total,
+            firmaBase64,
+            firmaId,
+            notas,
+            sincronizado: false,
+          };
+
+          const btn = document.getElementById('btn-submit-mov');
+          btn.disabled = true;
+          btn.textContent = 'Guardando...';
+          try {
+            const resp = await postScript({ action: 'saveMovimiento', movimiento: newMov });
+            if (resp.tablero) state.remoteTablero = resp.tablero;
+            newMov.sincronizado = true;
+            showToast('Movimiento y firma guardados en Google Sheets' + (firmaId ? ' (' + firmaId + ')' : '') + '.', 'success');
+            state.movements.unshift(newMov);
+            persistLocal();
+
+            document.getElementById('mov-persona').value = '';
+            document.getElementById('mov-telefono').value = '';
+            document.getElementById('mov-fajos').value = '0';
+            document.getElementById('mov-sueltas').value = '0';
+            document.getElementById('mov-notas').value = '';
+            movPad.clear();
+            renderAll();
+          } catch (err) {
+            showToast('Error al guardar: ' + err.message, 'error');
+          } finally {
+            btn.disabled = false;
+            btn.textContent = 'Guardar movimiento';
+          }
+        });
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.filterType = btn.dataset.filter;
+            document.querySelectorAll('.filter-btn').forEach(b => {
+              const active = b.dataset.filter === state.filterType;
+              b.className = 'filter-btn min-h-[34px] px-3 py-1 text-xs rounded-md whitespace-nowrap ' +
+                (active ? 'font-semibold bg-white text-slate-900 shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900');
+            });
+            renderEntregas();
+          });
+        });
+
+        document.getElementById('search-entregas').addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderEntregas();
+        });
+
+        document.getElementById('btn-open-config').addEventListener('click', () => {
+          document.getElementById('cfg-script-url').value = getActiveScriptUrl();
+          document.getElementById('cfg-pzfajo').value = state.config.piezasPorFajoDefault || 50;
+          document.getElementById('config-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-config').addEventListener('click', () => document.getElementById('config-modal').classList.add('hidden'));
+        document.getElementById('config-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'config-modal') document.getElementById('config-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-close-sig-modal').addEventListener('click', () => document.getElementById('sig-modal').classList.add('hidden'));
+        document.getElementById('sig-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'sig-modal') document.getElementById('sig-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-sync-now').addEventListener('click', () => syncFromSheets(false));
+
+        document.getElementById('config-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          state.config.scriptUrl = document.getElementById('cfg-script-url').value.trim() || DEFAULT_SCRIPT_URL;
+          state.config.piezasPorFajoDefault = Math.max(1, Number(document.getElementById('cfg-pzfajo').value) || 50);
+          document.getElementById('mov-pzfajo').value = String(state.config.piezasPorFajoDefault);
+          state.remoteTablero = null;
+          persistLocal();
+          document.getElementById('config-modal').classList.add('hidden');
+          renderAll();
+          await syncFromSheets(false);
+        });
+
+        document.getElementById('mov-pzfajo').value = String(state.config.piezasPorFajoDefault || 50);
+        setTab('registrar');
+        renderAll();
+        syncFromSheets(true);
+      })();
+    </script>
+  </body>
+</html>
