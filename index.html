@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Control de Inventario Oficina · 6 Productos</title>
+    <title>Control de Inventario Oficina · 7 Productos</title>
     <meta
       name="description"
-      content="Control de inventario concentrado en Oficina (Periódicos, Playeras, Gorras, Chalecos, Tabletas y Gafetes) con firma táctil en Google Sheets, envío de respaldo a correo y constancia imprimible."
+      content="Control de inventario concentrado en Oficina (Periódicos, Playeras, Gorras, Chalecos, Tabletas, Gafetes y Folletos) con firma táctil en Google Sheets, envío de respaldo a correo y constancia imprimible."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -120,7 +120,7 @@
       <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <p class="text-xs font-medium text-slate-500">
-            Resguardo único en Oficina · Responsable: Kim Zepeda · 6 Productos
+            Resguardo único en Oficina · Responsable: Kim Zepeda · 7 Productos
           </p>
           <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1">
             Inventario en Oficina
@@ -204,13 +204,13 @@
                 </div>
               </div>
 
-              <!-- CONTEO POR PRODUCTO (6 PRODUCTOS) -->
+              <!-- CONTEO POR PRODUCTO (7 PRODUCTOS) -->
               <div class="space-y-2.5">
                 <div class="flex items-center justify-between">
                   <label class="block text-xs font-semibold text-slate-700">
                     Cantidad por producto (anota solo los que apliquen)
                   </label>
-                  <span class="text-[11px] text-slate-500">6 productos disponibles en Oficina</span>
+                  <span class="text-[11px] text-slate-500">7 productos disponibles en Oficina</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -265,6 +265,15 @@
                       <span id="avail-gafetes" class="text-[11px] font-mono tabular-nums text-slate-500">Disp: 0</span>
                     </div>
                     <input id="prod-gafetes" type="number" min="0" inputmode="numeric" value="0"
+                      class="prod-qty-input w-full min-h-[42px] px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
+                  </div>
+
+                  <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                    <div class="flex items-center justify-between mb-1">
+                      <label for="prod-folletos" class="text-xs font-semibold text-slate-800">Folletos</label>
+                      <span id="avail-folletos" class="text-[11px] font-mono tabular-nums text-slate-500">Disp: 0</span>
+                    </div>
+                    <input id="prod-folletos" type="number" min="0" inputmode="numeric" value="0"
                       class="prod-qty-input w-full min-h-[42px] px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-sm tabular-nums text-slate-900" />
                   </div>
                 </div>
@@ -326,18 +335,18 @@
         </form>
       </section>
 
-      <!-- PESTAÑA 2: TABLERO DE CONTROL DE BODEGA / OFICINA (6 PRODUCTOS) -->
+      <!-- PESTAÑA 2: TABLERO DE CONTROL DE BODEGA / OFICINA (7 PRODUCTOS) -->
       <section id="panel-tablero" class="hidden space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
           <div>
             <h2 class="text-xl font-bold text-slate-900">Tablero de Control en Oficina</h2>
             <p class="text-sm text-slate-600 mt-0.5">
-              Existencias en tiempo real de los 6 productos resguardados en Oficina por Kim Zepeda.
+              Existencias en tiempo real de los 7 productos resguardados en Oficina por Kim Zepeda.
             </p>
           </div>
         </div>
 
-        <div id="tablero-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        <div id="tablero-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
 
         <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div class="overflow-x-auto">
@@ -363,7 +372,7 @@
         <div>
           <h2 class="text-xl font-bold text-slate-900">Conteo Inicial por Producto</h2>
           <p class="text-sm text-slate-600 mt-0.5">
-            Registra el inventario inicial en Oficina para Periódicos, Playeras, Gorras, Chalecos, Tabletas y Gafetes. Responsable: Kim Zepeda.
+            Registra el inventario inicial en Oficina para Periódicos, Playeras, Gorras, Chalecos, Tabletas, Gafetes y Folletos. Responsable: Kim Zepeda.
           </p>
         </div>
 
@@ -483,7 +492,7 @@
           <div>
             <h3 class="text-lg font-bold text-slate-900">Ajustes de Conexión</h3>
             <p class="text-xs text-slate-600 mt-0.5">
-              Enlace activo a Google Sheets para Oficina (6 productos).
+              Enlace activo a Google Sheets para Oficina (7 productos).
             </p>
           </div>
           <button id="btn-close-config" type="button" class="min-h-[40px] px-2 text-xs font-semibold text-slate-500 hover:text-slate-900">
@@ -545,10 +554,10 @@
       (function () {
         const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyJHcpGeQW-xv06I1vN7VmtEq0FLNRA6oSTL4IrrG0Vx__lzgYSCcKvx1ZU522Mks8EHA/exec';
 
-        const STORAGE_TABLERO = 'cp6_tablero_v1';
-        const STORAGE_CONTEO = 'cp6_conteo_v1';
-        const STORAGE_MOVS = 'cp6_movs_v1';
-        const STORAGE_CONFIG = 'cp6_config_v1';
+        const STORAGE_TABLERO = 'cp7_tablero_v1';
+        const STORAGE_CONTEO = 'cp7_conteo_v1';
+        const STORAGE_MOVS = 'cp7_movs_v1';
+        const STORAGE_CONFIG = 'cp7_config_v1';
 
         const PRODUCTOS_META = [
           { key: 'periodicos', nombre: 'Periódicos', unidad: 'Ejemplares', pzpDefault: 50 },
@@ -557,17 +566,18 @@
           { key: 'chalecos', nombre: 'Chalecos', unidad: 'Piezas', pzpDefault: 1 },
           { key: 'tabletas', nombre: 'Tabletas', unidad: 'Equipos', pzpDefault: 1 },
           { key: 'gafetes', nombre: 'Gafetes', unidad: 'Piezas', pzpDefault: 1 },
+          { key: 'folletos', nombre: 'Folletos', unidad: 'Ejemplares', pzpDefault: 1 },
         ];
 
         function defaultTablero() {
           return PRODUCTOS_META.map(p => ({
             producto: p.nombre,
-            inicial: 0,
+            inicial: p.key === 'folletos' ? 85000 : 0,
             recepciones: 0,
             entregas: 0,
-            saldo: 0,
+            saldo: p.key === 'folletos' ? 85000 : 0,
             unidad: p.unidad,
-            estatus: 'Sin Stock / Pendiente',
+            estatus: p.key === 'folletos' ? 'Disponible' : 'Sin Stock / Pendiente',
           }));
         }
 
@@ -576,10 +586,10 @@
             producto: p.nombre,
             responsable: 'Kim Zepeda',
             fecha: '',
-            paquetes: 0,
+            paquetes: p.key === 'folletos' ? 85000 : 0,
             piezasPorPaquete: p.pzpDefault,
             sueltas: 0,
-            total: 0,
+            total: p.key === 'folletos' ? 85000 : 0,
             firmaId: '',
             firmaBase64: '',
           }));
@@ -997,6 +1007,7 @@
           if ((Number(m.chalecos) || 0) > 0) partes.push(formatNum(m.chalecos) + ' Chalecos');
           if ((Number(m.tabletas) || 0) > 0) partes.push(formatNum(m.tabletas) + ' Tabletas');
           if ((Number(m.gafetes) || 0) > 0) partes.push(formatNum(m.gafetes) + ' Gafetes');
+          if ((Number(m.folletos) || 0) > 0) partes.push(formatNum(m.folletos) + ' Folletos');
           return partes.length ? partes.join(' · ') : '0 unidades';
         }
 
@@ -1008,6 +1019,7 @@
             ['Chalecos', Number(m.chalecos) || 0],
             ['Tabletas', Number(m.tabletas) || 0],
             ['Gafetes', Number(m.gafetes) || 0],
+            ['Folletos', Number(m.folletos) || 0],
           ].filter(x => x[1] > 0);
 
           const filasHtml = filasProd.map(x => `
@@ -1234,7 +1246,8 @@
           const chalecos = Math.max(0, Number(document.getElementById('prod-chalecos').value) || 0);
           const tabletas = Math.max(0, Number(document.getElementById('prod-tabletas').value) || 0);
           const gafetes = Math.max(0, Number(document.getElementById('prod-gafetes').value) || 0);
-          const total = periodicos + playeras + gorras + chalecos + tabletas + gafetes;
+          const folletos = Math.max(0, Number(document.getElementById('prod-folletos').value) || 0);
+          const total = periodicos + playeras + gorras + chalecos + tabletas + gafetes + folletos;
           const notas = document.getElementById('mov-notas').value.trim();
 
           if (!persona) {
@@ -1242,7 +1255,7 @@
             return;
           }
           if (total <= 0) {
-            showToast('Captura al menos 1 unidad en alguno de los 6 productos.', 'error');
+            showToast('Captura al menos 1 unidad en alguno de los 7 productos.', 'error');
             return;
           }
           if (state.movType === 'Entrega a persona' && movPad.isEmpty()) {
@@ -1265,6 +1278,7 @@
             chalecos,
             tabletas,
             gafetes,
+            folletos,
             total,
             firmaBase64,
             firmaId,
